@@ -1,0 +1,230 @@
+import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+import '../models/category.dart';
+import '../providers/auth_provider.dart';
+import '../providers/menu_provider.dart';
+import '../theme/app_colors.dart';
+import '../widgets/chillville_logo.dart';
+import 'admin_category_screen.dart';
+import 'admin_users_screen.dart';
+
+class AdminScreen extends StatelessWidget {
+  const AdminScreen({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      backgroundColor: Colors.transparent,
+      appBar: AppBar(
+        title: const ChillvilleLogo(variant: LogoVariant.compact),
+        centerTitle: false,
+        bottom: const PreferredSize(
+          preferredSize: Size.fromHeight(28),
+          child: Padding(
+            padding: EdgeInsets.fromLTRB(16, 0, 16, 8),
+            child: Align(
+              alignment: Alignment.centerLeft,
+              child: Text(
+                'Tap a category to manage its items.',
+                style: TextStyle(
+                  fontSize: 13,
+                  color: AppColors.textMuted,
+                  fontWeight: FontWeight.w500,
+                ),
+              ),
+            ),
+          ),
+        ),
+        actions: [
+          // Manage Users — primary admin only
+          Consumer<AuthProvider>(
+            builder: (context, auth, _) => auth.isPrimaryAdmin
+                ? IconButton(
+                    icon: const Icon(Icons.manage_accounts_outlined),
+                    tooltip: 'Manage Users',
+                    onPressed: () => Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                          builder: (_) => const AdminUsersScreen()),
+                    ),
+                  )
+                : const SizedBox.shrink(),
+          ),
+          Container(
+            margin: const EdgeInsets.only(right: 16),
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+            decoration: BoxDecoration(
+              color: AppColors.cta,
+              borderRadius: BorderRadius.circular(20),
+            ),
+            child: const Text(
+              'Admin',
+              style: TextStyle(
+                fontSize: 11,
+                fontWeight: FontWeight.w700,
+                color: Colors.white,
+                letterSpacing: 0.5,
+              ),
+            ),
+          ),
+        ],
+      ),
+      body: SafeArea(
+        child: Consumer<MenuProvider>(
+          builder: (context, menu, _) => GridView.builder(
+            padding: const EdgeInsets.all(12),
+            gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+              crossAxisCount: 2,
+              crossAxisSpacing: 12,
+              mainAxisSpacing: 12,
+              childAspectRatio: 0.88,
+            ),
+            itemCount: categoryOrder.length,
+            itemBuilder: (context, index) {
+              final slug = categoryOrder[index];
+              final items = menu.getItemsByCategory(slug);
+              final unavailableCount =
+                  items.where((i) => !i.isAvailable).length;
+              return _AdminCategoryCard(
+                slug: slug,
+                itemCount: items.length,
+                unavailableCount: unavailableCount,
+                onTap: () => Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                    builder: (_) => AdminCategoryScreen(slug: slug),
+                  ),
+                ),
+              );
+            },
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+// ── Admin category card ───────────────────────────────────────────────────────
+
+class _AdminCategoryCard extends StatelessWidget {
+  final CategorySlug slug;
+  final int itemCount;
+  final int unavailableCount;
+  final VoidCallback onTap;
+
+  const _AdminCategoryCard({
+    required this.slug,
+    required this.itemCount,
+    required this.unavailableCount,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return GestureDetector(
+      onTap: onTap,
+      child: Container(
+        decoration: BoxDecoration(
+          color: slug.color,
+          borderRadius: BorderRadius.circular(22),
+          boxShadow: [
+            BoxShadow(
+              color: Colors.black.withValues(alpha: 0.07),
+              blurRadius: 14,
+              offset: const Offset(0, 4),
+            ),
+          ],
+        ),
+        child: Stack(children: [
+          Padding(
+            padding: const EdgeInsets.all(18),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                // Emoji
+                Container(
+                  width: 52,
+                  height: 52,
+                  decoration: BoxDecoration(
+                    color: Colors.white.withValues(alpha: 0.45),
+                    shape: BoxShape.circle,
+                  ),
+                  alignment: Alignment.center,
+                  child: Text(slug.emoji,
+                      style: const TextStyle(fontSize: 28)),
+                ),
+                const Spacer(),
+                Text(
+                  slug.displayName,
+                  style: const TextStyle(
+                    fontFamily: 'PlayfairDisplay',
+                    fontSize: 17,
+                    fontWeight: FontWeight.w700,
+                    color: AppColors.textPrimary,
+                    height: 1.2,
+                  ),
+                ),
+                const SizedBox(height: 6),
+                // Item count chips
+                Row(children: [
+                  _Chip(label: '$itemCount item${itemCount == 1 ? '' : 's'}'),
+                  if (unavailableCount > 0) ...[
+                    const SizedBox(width: 5),
+                    _Chip(
+                      label: '$unavailableCount off',
+                      color: AppColors.dangerText.withValues(alpha: 0.12),
+                      textColor: AppColors.dangerText,
+                    ),
+                  ],
+                ]),
+              ],
+            ),
+          ),
+          // Arrow
+          Positioned(
+            top: 14,
+            right: 14,
+            child: Container(
+              width: 28,
+              height: 28,
+              decoration: BoxDecoration(
+                color: Colors.white.withValues(alpha: 0.5),
+                shape: BoxShape.circle,
+              ),
+              child: const Center(
+                child: Text('→',
+                    style: TextStyle(
+                        fontSize: 13,
+                        color: AppColors.textPrimary,
+                        fontWeight: FontWeight.w700)),
+              ),
+            ),
+          ),
+        ]),
+      ),
+    );
+  }
+}
+
+class _Chip extends StatelessWidget {
+  final String label;
+  final Color? color;
+  final Color? textColor;
+  const _Chip({required this.label, this.color, this.textColor});
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
+      decoration: BoxDecoration(
+        color: color ?? Colors.white.withValues(alpha: 0.55),
+        borderRadius: BorderRadius.circular(8),
+      ),
+      child: Text(label,
+          style: TextStyle(
+              fontSize: 10,
+              fontWeight: FontWeight.w700,
+              color: textColor ?? AppColors.textPrimary)),
+    );
+  }
+}
