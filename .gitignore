@@ -34,3 +34,7 @@ app.*.map.json
 /android/app/debug
 /android/app/profile
 /android/app/release
+
+# Node / Firebase Functions
+node_modules/
+functions/node_modules/
