@@ -1,16 +1,22 @@
+import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:provider/provider.dart';
-import 'providers/cart_provider.dart';
+import 'firebase_options.dart';
+import 'services/notification_service.dart';
 import 'providers/admin_provider.dart';
 import 'providers/auth_provider.dart';
+import 'providers/cart_provider.dart';
 import 'providers/menu_provider.dart';
+import 'providers/order_provider.dart';
 import 'router.dart';
 import 'theme/app_theme.dart';
 
-void main() {
+void main() async {
   WidgetsFlutterBinding.ensureInitialized();
   GoogleFonts.config.allowRuntimeFetching = false;
+  await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
+  await NotificationService.init();
   runApp(const ChillvilleApp());
 }
 
@@ -25,22 +31,22 @@ class ChillvilleApp extends StatelessWidget {
         ChangeNotifierProvider(create: (_) => AdminProvider()..init()),
         ChangeNotifierProvider(create: (_) => AuthProvider()..init()),
         ChangeNotifierProvider(create: (_) => MenuProvider()..init()),
+        ChangeNotifierProvider(create: (_) => OrderProvider()),
       ],
       child: MaterialApp.router(
         title: 'Chillville',
         theme: buildAppTheme(),
         routerConfig: appRouter,
         debugShowCheckedModeBanner: false,
-        // Full-app gradient background: 70% soft peach → 30% sage
         builder: (context, child) => Container(
           decoration: const BoxDecoration(
             gradient: LinearGradient(
               begin: Alignment.topLeft,
               end: Alignment.bottomRight,
               colors: [
-                Color(0xFFFFF4EC), // soft peach (top-left)
-                Color(0xFFFFF0E8), // soft peach (mid)
-                Color(0xFFEFF5EE), // light sage (bottom-right)
+                Color(0xFFFFF4EC),
+                Color(0xFFFFF0E8),
+                Color(0xFFEFF5EE),
               ],
               stops: [0.0, 0.70, 1.0],
             ),

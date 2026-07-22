@@ -1,3 +1,4 @@
+import 'package:cloud_firestore/cloud_firestore.dart';
 import 'category.dart';
 
 // Sentinel used by copyWith to distinguish "not passed" from explicit null.
@@ -78,4 +79,11 @@ class MenuItem {
         imagePath: json['imagePath'] as String?,
         isAvailable: json['isAvailable'] as bool? ?? true,
       );
+
+  Map<String, dynamic> toFirestore() => toJson();
+
+  factory MenuItem.fromFirestore(DocumentSnapshot doc) {
+    final data = doc.data() as Map<String, dynamic>;
+    return MenuItem.fromJson({'id': doc.id, ...data});
+  }
 }

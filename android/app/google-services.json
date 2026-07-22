@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "380544234449",
+    "project_id": "chillville-app",
+    "storage_bucket": "chillville-app.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:380544234449:android:5cc51934cf29e4820e26f0",
+        "android_client_info": {
+          "package_name": "com.chillville.app"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyBV1YM6mVvKFvbBntPGTqZ6S77lTxD5Lyc"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

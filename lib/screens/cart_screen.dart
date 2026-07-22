@@ -34,9 +34,10 @@ class CartScreen extends StatelessWidget {
                       ),
                     ),
                     const SizedBox(height: 20),
-                    Text(
+                    const Text(
                       'Your cart is empty',
-                      style: const TextStyle(fontFamily: 'PlayfairDisplay',
+                      style: TextStyle(
+                        fontFamily: 'PlayfairDisplay',
                         fontSize: 24,
                         fontWeight: FontWeight.w700,
                         color: AppColors.textPrimary,
@@ -81,54 +82,57 @@ class CartScreen extends StatelessWidget {
               ),
             ],
           ),
-          body: SafeArea(
-            child: Column(
-              children: [
-                Expanded(
-                  child: ListView.builder(
-                    padding: const EdgeInsets.symmetric(vertical: 8),
-                    itemCount: cart.items.length,
-                    itemBuilder: (context, index) {
-                      final item = cart.items[index];
-                      return CartLineItem(
-                        item: item,
-                        onRemove: () => cart.removeItem(item.menuItem.id),
-                        onUpdateQuantity: (qty) =>
-                            cart.updateQuantity(item.menuItem.id, qty),
-                      );
-                    },
-                  ),
+          body: Column(
+            children: [
+              Expanded(
+                child: ListView.builder(
+                  padding: const EdgeInsets.symmetric(vertical: 8),
+                  itemCount: cart.items.length,
+                  itemBuilder: (context, index) {
+                    final item = cart.items[index];
+                    return CartLineItem(
+                      item: item,
+                      onRemove: () => cart.removeItem(item.menuItem.id),
+                      onUpdateQuantity: (qty) =>
+                          cart.updateQuantity(item.menuItem.id, qty),
+                    );
+                  },
                 ),
-                // Summary + Checkout
-                Container(
-                  decoration: BoxDecoration(
-                    color: const Color(0xFFFFFAF6),
-                    boxShadow: [
-                      BoxShadow(
-                        color: Colors.black.withValues(alpha: 0.07),
-                        blurRadius: 20,
-                        offset: const Offset(0, -6),
+              ),
+              // Summary + Checkout
+              Container(
+                decoration: BoxDecoration(
+                  color: const Color(0xFFFFFAF6),
+                  boxShadow: [
+                    BoxShadow(
+                      color: Colors.black.withValues(alpha: 0.07),
+                      blurRadius: 20,
+                      offset: const Offset(0, -6),
+                    ),
+                  ],
+                ),
+                child: Column(
+                  children: [
+                    CartSummary(subtotalInCents: cart.subtotalInCents),
+                    Padding(
+                      padding: EdgeInsets.fromLTRB(
+                        20, 8, 20,
+                        kBottomNavigationBarHeight +
+                            MediaQuery.of(context).padding.bottom +
+                            8,
                       ),
-                    ],
-                  ),
-                  child: Column(
-                    children: [
-                      CartSummary(subtotalInCents: cart.subtotalInCents),
-                      Padding(
-                        padding: const EdgeInsets.fromLTRB(20, 8, 20, 32),
-                        child: SizedBox(
-                          width: double.infinity,
-                          child: ElevatedButton(
-                            onPressed: () => context.push('/checkout'),
-                            child: const Text('Proceed to Checkout →'),
-                          ),
+                      child: SizedBox(
+                        width: double.infinity,
+                        child: ElevatedButton(
+                          onPressed: () => context.push('/checkout'),
+                          child: const Text('Proceed to Checkout →'),
                         ),
                       ),
-                    ],
-                  ),
+                    ),
+                  ],
                 ),
-              ],
-            ),
+              ),
+            ],
           ),
         );
       },

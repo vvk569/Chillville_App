@@ -1,25 +1,25 @@
-import 'dart:convert';
+import 'dart:async';
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/foundation.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 import '../models/menu_item.dart';
 import '../models/category.dart';
 import '../data/menu_data.dart' as seed;
 
 class MenuProvider extends ChangeNotifier {
-  static const _key = 'menu_items_v2';
+  static const _collection = 'menuItems';
 
-  // Start with seed so screens never flash empty on cold start.
+  final _db = FirebaseFirestore.instance;
   List<MenuItem> _items = List<MenuItem>.from(seed.menuItems);
+  StreamSubscription<QuerySnapshot>? _sub;
+  StreamSubscription<User?>? _authSub;
+  bool _firestoreLoaded = false;
 
   List<MenuItem> get allItems => List.unmodifiable(_items);
 
-  // ── Public queries ──────────────────────────────────────────────────────────
-
-  /// All items in a category (admin view — includes unavailable).
   List<MenuItem> getItemsByCategory(CategorySlug slug) =>
       _items.where((i) => i.categorySlug == slug).toList();
 
-  /// Available items only (user-facing views).
   List<MenuItem> getAvailableByCategory(CategorySlug slug) =>
       _items.where((i) => i.categorySlug == slug && i.isAvailable).toList();
 
@@ -34,59 +34,69 @@ class MenuProvider extends ChangeNotifier {
     }
   }
 
-  // ── Init ────────────────────────────────────────────────────────────────────
-
   Future<void> init() async {
-    final prefs = await SharedPreferences.getInstance();
-    final raw = prefs.getString(_key);
-    if (raw != null) {
-      try {
-        final list = (jsonDecode(raw) as List)
-            .map((e) => MenuItem.fromJson(e as Map<String, dynamic>))
-            .toList();
-        _items = list;
-        notifyListeners();
-      } catch (_) {
-        // Corrupt data — fall back to seed (already set).
-      }
-    }
+    // Try seeding immediately (succeeds if already logged in)
+    await _trySeed();
+
+    // Retry seeding when a user logs in (handles first-launch case)
+    _authSub = FirebaseAuth.instance.authStateChanges().listen((user) async {
+      if (user != null) await _trySeed();
+    });
+
+    _sub = _db.collection(_collection).snapshots().listen(
+      (snap) {
+        if (snap.docs.isNotEmpty || _firestoreLoaded) {
+          _firestoreLoaded = true;
+          _items = snap.docs.map((d) => MenuItem.fromFirestore(d)).toList();
+          notifyListeners();
+        }
+      },
+      onError: (_) {
+        // Stream error — keep showing local seed data
+      },
+    );
   }
 
-  // ── CRUD ────────────────────────────────────────────────────────────────────
+  Future<void> _trySeed() async {
+    try {
+      final snap = await _db.collection(_collection).limit(1).get();
+      if (snap.docs.isEmpty) await _seed();
+    } catch (_) {}
+  }
+
+  Future<void> _seed() async {
+    final batch = _db.batch();
+    for (final item in seed.menuItems) {
+      batch.set(_db.collection(_collection).doc(item.id), item.toFirestore());
+    }
+    await batch.commit();
+  }
 
   Future<void> addItem(MenuItem item) async {
-    _items.add(item);
-    notifyListeners();
-    await _persist();
+    await _db.collection(_collection).doc(item.id).set(item.toFirestore());
   }
 
   Future<void> updateItem(MenuItem item) async {
-    final idx = _items.indexWhere((i) => i.id == item.id);
-    if (idx == -1) return;
-    _items[idx] = item;
-    notifyListeners();
-    await _persist();
+    await _db.collection(_collection).doc(item.id).update(item.toFirestore());
   }
 
   Future<void> deleteItem(String id) async {
-    _items.removeWhere((i) => i.id == id);
-    notifyListeners();
-    await _persist();
+    await _db.collection(_collection).doc(id).delete();
   }
 
   Future<void> toggleAvailability(String id) async {
-    final idx = _items.indexWhere((i) => i.id == id);
-    if (idx == -1) return;
-    _items[idx] = _items[idx].copyWith(isAvailable: !_items[idx].isAvailable);
-    notifyListeners();
-    await _persist();
+    final item = getItemById(id);
+    if (item == null) return;
+    await _db
+        .collection(_collection)
+        .doc(id)
+        .update({'isAvailable': !item.isAvailable});
   }
 
-  // ── Persistence ─────────────────────────────────────────────────────────────
-
-  Future<void> _persist() async {
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setString(
-        _key, jsonEncode(_items.map((i) => i.toJson()).toList()));
+  @override
+  void dispose() {
+    _sub?.cancel();
+    _authSub?.cancel();
+    super.dispose();
   }
 }

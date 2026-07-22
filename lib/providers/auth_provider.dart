@@ -1,17 +1,16 @@
-import 'dart:convert';
-import 'package:crypto/crypto.dart';
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 import '../models/app_user.dart';
 
 class AuthProvider extends ChangeNotifier {
   static const primaryAdminEmail = 'admin@chillvilletreats.com';
-  static const _defaultAdminPassword = '@dm!n@';
-  static const _usersKey = 'auth_users_v1';
-  static const _sessionKey = 'auth_session_v1';
+
+  final _auth = FirebaseAuth.instance;
+  final _db = FirebaseFirestore.instance;
 
   AppUser? _currentUser;
-  List<AppUser> _users = [];
+  List<AppUser> _allUsers = [];
 
   AppUser? get currentUser => _currentUser;
   bool get isLoggedIn => _currentUser != null;
@@ -19,141 +18,120 @@ class AuthProvider extends ChangeNotifier {
   bool get isPrimaryAdmin =>
       _currentUser?.email.toLowerCase() == primaryAdminEmail;
 
-  static String _hash(String password) =>
-      sha256.convert(utf8.encode(password)).toString();
-
-  // ── Initialise ─────────────────────────────────────────────────────────────
-
   Future<void> init() async {
-    final prefs = await SharedPreferences.getInstance();
-
-    // Load persisted users
-    final raw = prefs.getString(_usersKey);
-    if (raw != null) {
-      final list = jsonDecode(raw) as List<dynamic>;
-      _users = list
-          .map((e) => AppUser.fromJson(e as Map<String, dynamic>))
-          .toList();
-    }
-
-    // Always ensure primary admin exists with the correct password and isAdmin = true
-    final idx =
-        _users.indexWhere((u) => u.email.toLowerCase() == primaryAdminEmail);
-    final adminHash = _hash(_defaultAdminPassword);
-    if (idx == -1) {
-      _users.add(AppUser(
-        id: 'admin_primary',
-        name: 'Admin',
-        email: primaryAdminEmail,
-        passwordHash: adminHash,
-        isAdmin: true,
-      ));
-      await _persist(prefs);
-    } else {
-      // Re-sync password and admin flag in case either changed
-      final existing = _users[idx];
-      if (existing.passwordHash != adminHash || !existing.isAdmin) {
-        _users[idx] = existing.copyWith(
-          passwordHash: adminHash,
-          isAdmin: true,
-        );
-        await _persist(prefs);
+    _auth.authStateChanges().listen((firebaseUser) async {
+      if (firebaseUser == null) {
+        _currentUser = null;
+        _allUsers = [];
+        notifyListeners();
+        return;
       }
-    }
+      await _loadCurrentUser(firebaseUser);
+    });
+  }
 
-    // Restore session
-    final session = prefs.getString(_sessionKey);
-    if (session != null) {
-      try {
-        final email = (jsonDecode(session) as Map)['email'] as String;
-        _currentUser = _users.firstWhere(
-          (u) => u.email.toLowerCase() == email.toLowerCase(),
+  Future<void> _loadCurrentUser(User firebaseUser) async {
+    try {
+      final doc =
+          await _db.collection('users').doc(firebaseUser.uid).get();
+      if (doc.exists) {
+        _currentUser = AppUser.fromFirestore(doc);
+      } else {
+        _currentUser = AppUser(
+          id: firebaseUser.uid,
+          name: firebaseUser.displayName ?? '',
+          email: firebaseUser.email ?? '',
+          isAdmin: firebaseUser.email?.toLowerCase() == primaryAdminEmail,
         );
-      } catch (_) {
-        await prefs.remove(_sessionKey);
       }
+    } catch (_) {
+      _currentUser = null;
     }
+    notifyListeners();
+    if (isPrimaryAdmin) await _loadAllUsers();
+  }
 
+  Future<void> _loadAllUsers() async {
+    final snap = await _db.collection('users').get();
+    _allUsers = snap.docs.map((d) => AppUser.fromFirestore(d)).toList();
     notifyListeners();
   }
 
-  // ── Login ──────────────────────────────────────────────────────────────────
-
-  /// Returns an error message, or null on success.
   Future<String?> login(String email, String password) async {
-    final e = email.trim().toLowerCase();
-    final h = _hash(password);
-    final idx = _users.indexWhere((u) => u.email.toLowerCase() == e);
-    if (idx == -1) return 'No account found with that email.';
-    if (_users[idx].passwordHash != h) return 'Incorrect password.';
-
-    _currentUser = _users[idx];
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setString(_sessionKey, jsonEncode({'email': _currentUser!.email}));
-    notifyListeners();
-    return null;
-  }
-
-  // ── Sign-up ────────────────────────────────────────────────────────────────
-
-  /// Returns an error message, or null on success.
-  Future<String?> signUp(String name, String email, String password) async {
-    final e = email.trim().toLowerCase();
-    if (name.trim().isEmpty) return 'Name is required.';
-    if (!e.contains('@') || !e.contains('.')) return 'Enter a valid email address.';
-    if (password.length < 6) return 'Password must be at least 6 characters.';
-    if (e == primaryAdminEmail) return 'This email address is reserved.';
-    if (_users.any((u) => u.email.toLowerCase() == e)) {
-      return 'An account with this email already exists.';
+    try {
+      await _auth.signInWithEmailAndPassword(
+        email: email.trim(),
+        password: password,
+      );
+      return null;
+    } on FirebaseAuthException catch (e) {
+      return _errorMessage(e);
     }
-
-    final user = AppUser(
-      id: 'user_${DateTime.now().millisecondsSinceEpoch}',
-      name: name.trim(),
-      email: e,
-      passwordHash: _hash(password),
-    );
-    _users.add(user);
-    _currentUser = user;
-
-    final prefs = await SharedPreferences.getInstance();
-    await _persist(prefs);
-    await prefs.setString(_sessionKey, jsonEncode({'email': user.email}));
-    notifyListeners();
-    return null;
   }
 
-  // ── Logout ─────────────────────────────────────────────────────────────────
+  Future<String?> signUp(String name, String email, String password) async {
+    try {
+      final cred = await _auth.createUserWithEmailAndPassword(
+        email: email.trim(),
+        password: password,
+      );
+      final uid = cred.user!.uid;
+      final isAdmin = email.trim().toLowerCase() == primaryAdminEmail;
+      await _db.collection('users').doc(uid).set({
+        'id': uid,
+        'name': name.trim(),
+        'email': email.trim().toLowerCase(),
+        'isAdmin': isAdmin,
+      });
+      return null;
+    } on FirebaseAuthException catch (e) {
+      return _errorMessage(e);
+    }
+  }
 
   Future<void> logout() async {
-    _currentUser = null;
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.remove(_sessionKey);
-    notifyListeners();
+    await _auth.signOut();
   }
 
-  // ── Admin user management (primary admin only) ─────────────────────────────
-
-  /// Returns an error message, or null on success.
   Future<String?> setAdminAccess(String email, {required bool grant}) async {
     if (!isPrimaryAdmin) return 'Only the primary admin can manage access.';
     final e = email.trim().toLowerCase();
     if (e == primaryAdminEmail) return 'Cannot modify the primary admin account.';
-    final idx = _users.indexWhere((u) => u.email.toLowerCase() == e);
-    if (idx == -1) return 'No account found with that email.';
 
-    _users[idx] = _users[idx].copyWith(isAdmin: grant);
-    await _persist(await SharedPreferences.getInstance());
-    notifyListeners();
+    final query = await _db
+        .collection('users')
+        .where('email', isEqualTo: e)
+        .limit(1)
+        .get();
+
+    if (query.docs.isEmpty) return 'No account found with that email.';
+
+    await query.docs.first.reference.update({'isAdmin': grant});
+
+    final idx = _allUsers.indexWhere((u) => u.email.toLowerCase() == e);
+    if (idx != -1) {
+      _allUsers[idx] = _allUsers[idx].copyWith(isAdmin: grant);
+      notifyListeners();
+    }
     return null;
   }
 
-  List<AppUser> getAllUsers() => List.unmodifiable(_users);
+  List<AppUser> getAllUsers() => List.unmodifiable(_allUsers);
 
-  // ── Persistence ────────────────────────────────────────────────────────────
-
-  Future<void> _persist(SharedPreferences prefs) async {
-    await prefs.setString(
-        _usersKey, jsonEncode(_users.map((u) => u.toJson()).toList()));
+  String _errorMessage(FirebaseAuthException e) {
+    switch (e.code) {
+      case 'user-not-found':
+      case 'wrong-password':
+      case 'invalid-credential':
+        return 'Incorrect email or password.';
+      case 'email-already-in-use':
+        return 'An account with this email already exists.';
+      case 'weak-password':
+        return 'Password must be at least 6 characters.';
+      case 'invalid-email':
+        return 'Enter a valid email address.';
+      default:
+        return e.message ?? 'An error occurred. Please try again.';
+    }
   }
 }

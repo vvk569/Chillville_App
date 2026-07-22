@@ -1,8 +1,8 @@
 import 'dart:io';
+import 'package:firebase_storage/firebase_storage.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:image_picker/image_picker.dart';
-import 'package:path_provider/path_provider.dart';
 import 'package:provider/provider.dart';
 import '../models/menu_item.dart';
 import '../models/category.dart';
@@ -29,8 +29,10 @@ class _AdminItemFormScreenState extends State<AdminItemFormScreen> {
   late CategorySlug _category;
   late bool _popular;
   late bool _isAvailable;
-  String? _pickedImagePath;   // new photo chosen this session
+  late String _itemId;
+  String? _pickedImagePath;
   bool _saving = false;
+  bool _uploading = false;
 
   bool get _isEdit => widget.item != null;
 
@@ -46,7 +48,7 @@ class _AdminItemFormScreenState extends State<AdminItemFormScreen> {
     _category    = it?.categorySlug ?? widget.initialCategory ?? CategorySlug.boba;
     _popular     = it?.popular ?? false;
     _isAvailable = it?.isAvailable ?? true;
-    // If item already has a file-system image, pre-show it
+    _itemId      = it?.id ?? 'custom_${DateTime.now().millisecondsSinceEpoch}';
     if (it?.imagePath != null && !it!.imagePath!.startsWith('assets/')) {
       _pickedImagePath = it.imagePath;
     }
@@ -65,12 +67,15 @@ class _AdminItemFormScreenState extends State<AdminItemFormScreen> {
     final picked = await ImagePicker().pickImage(
         source: source, imageQuality: 85, maxWidth: 1200);
     if (picked == null) return;
-    final dir = await getApplicationDocumentsDirectory();
-    final itemId = widget.item?.id ??
-        'form_${DateTime.now().millisecondsSinceEpoch}';
-    final dest = File('${dir.path}/item_img_$itemId.jpg');
-    await File(picked.path).copy(dest.path);
-    setState(() => _pickedImagePath = dest.path);
+    setState(() => _uploading = true);
+    try {
+      final ref = FirebaseStorage.instance.ref('item_images/$_itemId.jpg');
+      await ref.putFile(File(picked.path));
+      final url = await ref.getDownloadURL();
+      setState(() => _pickedImagePath = url);
+    } finally {
+      setState(() => _uploading = false);
+    }
   }
 
   void _showPhotoSheet() {
@@ -120,13 +125,7 @@ class _AdminItemFormScreenState extends State<AdminItemFormScreen> {
         ? _emojiCtrl.text.trim()
         : _category.emoji;
 
-    // Determine final image path
-    String? finalImage = _pickedImagePath;
-    if (finalImage == null &&
-        widget.item?.imagePath != null &&
-        widget.item!.imagePath!.startsWith('assets/')) {
-      finalImage = widget.item!.imagePath; // keep original asset
-    }
+    String? finalImage = _pickedImagePath ?? widget.item?.imagePath;
 
     if (_isEdit) {
       await menu.updateItem(widget.item!.copyWith(
@@ -141,7 +140,7 @@ class _AdminItemFormScreenState extends State<AdminItemFormScreen> {
       ));
     } else {
       await menu.addItem(MenuItem(
-        id: 'custom_${DateTime.now().millisecondsSinceEpoch}',
+        id: _itemId,
         categorySlug: _category,
         name: _nameCtrl.text.trim(),
         description: _descCtrl.text.trim(),
@@ -221,7 +220,13 @@ class _AdminItemFormScreenState extends State<AdminItemFormScreen> {
                 ),
                 clipBehavior: Clip.hardEdge,
                 child: Stack(alignment: Alignment.center, children: [
-                  if (_pickedImagePath != null)
+                  if (_uploading)
+                    const Positioned.fill(
+                      child: Center(child: CircularProgressIndicator(color: Colors.white)),
+                    )
+                  else if (_pickedImagePath != null && _pickedImagePath!.startsWith('https://'))
+                    Positioned.fill(child: Image.network(_pickedImagePath!, fit: BoxFit.cover))
+                  else if (_pickedImagePath != null)
                     Positioned.fill(child: Image.file(File(_pickedImagePath!), fit: BoxFit.cover))
                   else if (widget.item?.imagePath != null &&
                       widget.item!.imagePath!.startsWith('assets/'))

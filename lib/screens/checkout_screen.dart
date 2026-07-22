@@ -1,7 +1,10 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
+import '../models/order.dart';
 import '../providers/cart_provider.dart';
+import '../providers/order_provider.dart';
 import '../theme/app_colors.dart';
 import '../utils/currency.dart';
 import '../utils/order_utils.dart';
@@ -18,9 +21,18 @@ class CheckoutScreen extends StatefulWidget {
 
 class _CheckoutScreenState extends State<CheckoutScreen> {
   final _formKey = GlobalKey<FormState>();
+
+  // Contact
   final _nameCtrl = TextEditingController();
   final _phoneCtrl = TextEditingController();
   final _addressCtrl = TextEditingController();
+
+  // Payment
+  final _cardHolderCtrl = TextEditingController();
+  final _cardNumberCtrl = TextEditingController();
+  final _expiryCtrl = TextEditingController();
+  final _cvvCtrl = TextEditingController();
+
   _OrderType _orderType = _OrderType.pickup;
   bool _loading = false;
 
@@ -29,34 +41,70 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
     _nameCtrl.dispose();
     _phoneCtrl.dispose();
     _addressCtrl.dispose();
+    _cardHolderCtrl.dispose();
+    _cardNumberCtrl.dispose();
+    _expiryCtrl.dispose();
+    _cvvCtrl.dispose();
     super.dispose();
+  }
+
+  String _detectCardType(String number) {
+    final n = number.replaceAll(' ', '');
+    if (n.startsWith('4')) return 'VISA';
+    if (n.startsWith('5') || n.startsWith('2')) return 'MC';
+    if (n.startsWith('37') || n.startsWith('34')) return 'AMEX';
+    return '';
   }
 
   Future<void> _placeOrder(CartProvider cart) async {
     if (!_formKey.currentState!.validate()) return;
     setState(() => _loading = true);
 
-    await Future.delayed(const Duration(milliseconds: 1200));
-
-    final orderId = generateOrderNumber();
-    final tax = calculateTax(cart.subtotalInCents);
-    final total = cart.subtotalInCents + tax;
-    final count = cart.items.fold(0, (s, i) => s + i.quantity);
-
-    cart.clearCart();
-    setState(() => _loading = false);
-
-    if (mounted) {
-      context.go(
-        '/checkout/confirmation',
-        extra: {
-          'orderId': orderId,
-          'customerName': _nameCtrl.text.trim(),
-          'orderType': _orderType == _OrderType.pickup ? 'pickup' : 'delivery',
-          'total': total,
-          'itemCount': count,
-        },
+    try {
+      final orderProvider = context.read<OrderProvider>();
+      final orderId = await orderProvider.placeOrder(
+        customerName: _nameCtrl.text.trim(),
+        customerPhone: _phoneCtrl.text.trim(),
+        deliveryAddress: _orderType == _OrderType.delivery
+            ? _addressCtrl.text.trim()
+            : null,
+        orderType: _orderType == _OrderType.pickup
+            ? OrderType.pickup
+            : OrderType.delivery,
+        cartItems: cart.items,
+        subtotalInCents: cart.subtotalInCents,
       );
+
+      final tax = calculateTax(cart.subtotalInCents);
+      final total = cart.subtotalInCents + tax;
+      final count = cart.items.fold(0, (s, i) => s + i.quantity);
+
+      cart.clearCart();
+      if (mounted) {
+        context.go(
+          '/checkout/confirmation',
+          extra: {
+            'orderId': orderId,
+            'customerName': _nameCtrl.text.trim(),
+            'orderType': _orderType == _OrderType.pickup ? 'pickup' : 'delivery',
+            'total': total,
+            'itemCount': count,
+          },
+        );
+      }
+    } catch (e, st) {
+      debugPrint('❌ placeOrder error: $e\n$st');
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Error: $e'),
+            backgroundColor: Colors.red,
+            duration: const Duration(seconds: 6),
+          ),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _loading = false);
     }
   }
 
@@ -72,14 +120,14 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
               padding: EdgeInsets.zero,
               keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
               children: [
-                // Order Type
+                // ── Order Type ────────────────────────────────────────────
                 _Section(
                   title: 'Order Type',
                   child: Row(
                     children: [
                       Expanded(
                         child: _ToggleOption(
-                          label: '🏪 Pickup',
+                          label: '🏪  Pickup',
                           selected: _orderType == _OrderType.pickup,
                           onTap: () =>
                               setState(() => _orderType = _OrderType.pickup),
@@ -88,7 +136,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                       const SizedBox(width: 12),
                       Expanded(
                         child: _ToggleOption(
-                          label: '🛵 Delivery',
+                          label: '🛵  Delivery',
                           selected: _orderType == _OrderType.delivery,
                           onTap: () =>
                               setState(() => _orderType = _OrderType.delivery),
@@ -107,7 +155,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                         borderRadius: BorderRadius.circular(12),
                       ),
                       child: const Text(
-                        '📍 Pick up at: 123 Chill Street, Suite A',
+                        '📍  Pick up at: 123 Chill Street, Suite A',
                         style: TextStyle(
                           fontSize: 13,
                           color: AppColors.textSecondary,
@@ -117,7 +165,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                     ),
                   ),
 
-                // Contact Info
+                // ── Contact Info ──────────────────────────────────────────
                 _Section(
                   title: 'Contact Info',
                   child: Column(
@@ -129,16 +177,17 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                         textCapitalization: TextCapitalization.words,
                         decoration:
                             const InputDecoration(hintText: 'Your name'),
-                        validator: (v) =>
-                            (v == null || v.trim().isEmpty) ? 'Name is required' : null,
+                        validator: (v) => (v == null || v.trim().isEmpty)
+                            ? 'Name is required'
+                            : null,
                       ),
                       const SizedBox(height: 14),
                       _FieldLabel('Phone Number'),
                       TextFormField(
                         controller: _phoneCtrl,
                         keyboardType: TextInputType.phone,
-                        decoration: const InputDecoration(
-                            hintText: '(555) 000-0000'),
+                        decoration:
+                            const InputDecoration(hintText: '(555) 000-0000'),
                         validator: (v) {
                           if (v == null || v.trim().isEmpty) {
                             return 'Phone number is required';
@@ -159,17 +208,165 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                           decoration: const InputDecoration(
                             hintText: 'Street address, city, zip',
                           ),
-                          validator: (v) => (_orderType == _OrderType.delivery &&
-                                  (v == null || v.trim().isEmpty))
-                              ? 'Delivery address is required'
-                              : null,
+                          validator: (v) =>
+                              (_orderType == _OrderType.delivery &&
+                                      (v == null || v.trim().isEmpty))
+                                  ? 'Delivery address is required'
+                                  : null,
                         ),
                       ],
                     ],
                   ),
                 ),
 
-                // Order Summary
+                // ── Payment ───────────────────────────────────────────────
+                _Section(
+                  title: 'Payment',
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      // Card number
+                      _FieldLabel('Card Number'),
+                      ValueListenableBuilder(
+                        valueListenable: _cardNumberCtrl,
+                        builder: (context, value, _) {
+                          final cardType =
+                              _detectCardType(value.text);
+                          return TextFormField(
+                            controller: _cardNumberCtrl,
+                            keyboardType: TextInputType.number,
+                            inputFormatters: [
+                              FilteringTextInputFormatter.digitsOnly,
+                              _CardNumberFormatter(),
+                            ],
+                            decoration: InputDecoration(
+                              hintText: '1234  5678  9012  3456',
+                              suffixIcon: cardType.isNotEmpty
+                                  ? Padding(
+                                      padding: const EdgeInsets.only(right: 12),
+                                      child: _CardTypeBadge(type: cardType),
+                                    )
+                                  : const Icon(Icons.credit_card_outlined,
+                                      color: AppColors.textMuted),
+                              suffixIconConstraints:
+                                  const BoxConstraints(minWidth: 0),
+                            ),
+                            validator: (v) {
+                              final digits =
+                                  (v ?? '').replaceAll(' ', '');
+                              if (digits.length < 13 || digits.length > 19) {
+                                return 'Enter a valid card number';
+                              }
+                              return null;
+                            },
+                          );
+                        },
+                      ),
+
+                      const SizedBox(height: 14),
+                      _FieldLabel('Cardholder Name'),
+                      TextFormField(
+                        controller: _cardHolderCtrl,
+                        textCapitalization: TextCapitalization.words,
+                        decoration:
+                            const InputDecoration(hintText: 'Name on card'),
+                        validator: (v) => (v == null || v.trim().isEmpty)
+                            ? 'Cardholder name is required'
+                            : null,
+                      ),
+
+                      const SizedBox(height: 14),
+                      Row(
+                        children: [
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                _FieldLabel('Expiry'),
+                                TextFormField(
+                                  controller: _expiryCtrl,
+                                  keyboardType: TextInputType.number,
+                                  inputFormatters: [
+                                    FilteringTextInputFormatter.digitsOnly,
+                                    _ExpiryFormatter(),
+                                  ],
+                                  decoration: const InputDecoration(
+                                      hintText: 'MM / YY'),
+                                  validator: (v) {
+                                    final clean =
+                                        (v ?? '').replaceAll(' ', '');
+                                    if (!RegExp(r'^\d{2}/\d{2}$')
+                                        .hasMatch(clean)) {
+                                      return 'Invalid expiry';
+                                    }
+                                    final parts = clean.split('/');
+                                    final month = int.tryParse(parts[0]) ?? 0;
+                                    if (month < 1 || month > 12) {
+                                      return 'Invalid month';
+                                    }
+                                    return null;
+                                  },
+                                ),
+                              ],
+                            ),
+                          ),
+                          const SizedBox(width: 14),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                _FieldLabel('CVV'),
+                                TextFormField(
+                                  controller: _cvvCtrl,
+                                  keyboardType: TextInputType.number,
+                                  obscureText: true,
+                                  inputFormatters: [
+                                    FilteringTextInputFormatter.digitsOnly,
+                                    LengthLimitingTextInputFormatter(4),
+                                  ],
+                                  decoration: const InputDecoration(
+                                    hintText: '•••',
+                                    suffixIcon: Icon(
+                                      Icons.lock_outline,
+                                      size: 18,
+                                      color: AppColors.textMuted,
+                                    ),
+                                  ),
+                                  validator: (v) {
+                                    final len = (v ?? '').trim().length;
+                                    if (len < 3 || len > 4) {
+                                      return 'Invalid CVV';
+                                    }
+                                    return null;
+                                  },
+                                ),
+                              ],
+                            ),
+                          ),
+                        ],
+                      ),
+
+                      const SizedBox(height: 12),
+                      Row(
+                        children: [
+                          const Icon(Icons.lock_outline,
+                              size: 13, color: AppColors.textMuted),
+                          const SizedBox(width: 5),
+                          Text(
+                            'Your payment info is encrypted & secure.',
+                            style: TextStyle(
+                              fontSize: 12,
+                              color: AppColors.textMuted,
+                              fontWeight: FontWeight.w400,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
+
+                // ── Order Summary ─────────────────────────────────────────
                 _Section(
                   title: 'Order Summary',
                   child: Container(
@@ -186,7 +383,8 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                                 child: Row(
                                   children: [
                                     Text(item.menuItem.emoji,
-                                        style: const TextStyle(fontSize: 16)),
+                                        style:
+                                            const TextStyle(fontSize: 16)),
                                     const SizedBox(width: 8),
                                     Expanded(
                                       child: Text(
@@ -231,7 +429,15 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                                 color: Colors.white,
                               ),
                             )
-                          : const Text('Place Order'),
+                          : const Row(
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              children: [
+                                Icon(Icons.lock_outline,
+                                    size: 16, color: Colors.white),
+                                SizedBox(width: 8),
+                                Text('Pay & Place Order'),
+                              ],
+                            ),
                     ),
                   ),
                 ),
@@ -243,6 +449,76 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
     );
   }
 }
+
+// ── Input formatters ──────────────────────────────────────────────────────────
+
+class _CardNumberFormatter extends TextInputFormatter {
+  @override
+  TextEditingValue formatEditUpdate(
+      TextEditingValue oldValue, TextEditingValue newValue) {
+    final digits = newValue.text.replaceAll(' ', '');
+    if (digits.length > 19) return oldValue;
+    final buffer = StringBuffer();
+    for (int i = 0; i < digits.length; i++) {
+      if (i > 0 && i % 4 == 0) buffer.write('  ');
+      buffer.write(digits[i]);
+    }
+    final formatted = buffer.toString();
+    return TextEditingValue(
+      text: formatted,
+      selection: TextSelection.collapsed(offset: formatted.length),
+    );
+  }
+}
+
+class _ExpiryFormatter extends TextInputFormatter {
+  @override
+  TextEditingValue formatEditUpdate(
+      TextEditingValue oldValue, TextEditingValue newValue) {
+    final digits = newValue.text.replaceAll('/', '').replaceAll(' ', '');
+    if (digits.length > 4) return oldValue;
+    String formatted = digits;
+    if (digits.length >= 3) {
+      formatted = '${digits.substring(0, 2)} / ${digits.substring(2)}';
+    } else if (digits.length == 2 &&
+        oldValue.text.length < newValue.text.length) {
+      formatted = '${digits.substring(0, 2)} / ';
+    }
+    return TextEditingValue(
+      text: formatted,
+      selection: TextSelection.collapsed(offset: formatted.length),
+    );
+  }
+}
+
+// ── Card type badge ───────────────────────────────────────────────────────────
+
+class _CardTypeBadge extends StatelessWidget {
+  final String type;
+  const _CardTypeBadge({required this.type});
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+      decoration: BoxDecoration(
+        color: AppColors.primaryLight,
+        borderRadius: BorderRadius.circular(6),
+      ),
+      child: Text(
+        type,
+        style: const TextStyle(
+          fontSize: 11,
+          fontWeight: FontWeight.w800,
+          color: AppColors.cta,
+          letterSpacing: 0.5,
+        ),
+      ),
+    );
+  }
+}
+
+// ── Reusable layout widgets ───────────────────────────────────────────────────
 
 class _Section extends StatelessWidget {
   final String title;

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 import 'providers/auth_provider.dart';
+import 'providers/cart_provider.dart';
 import 'screens/home_screen.dart';
 import 'screens/menu_screen.dart';
 import 'screens/category_screen.dart';
@@ -99,6 +100,7 @@ class _ScaffoldWithNavBar extends StatelessWidget {
     final currentIndex = _locationToIndex(location, isAdmin);
 
     return Scaffold(
+      extendBody: true,
       body: child,
       bottomNavigationBar: DecoratedBox(
         decoration: BoxDecoration(
@@ -172,7 +174,39 @@ class _CartIcon extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Icon(active ? Icons.shopping_bag : Icons.shopping_bag_outlined,
-        color: active ? AppColors.tabActive : AppColors.tabInactive);
+    final count = context.watch<CartProvider>().itemCount;
+    final icon = Icon(
+      active ? Icons.shopping_bag : Icons.shopping_bag_outlined,
+      color: active ? AppColors.tabActive : AppColors.tabInactive,
+    );
+    if (count == 0) return icon;
+    return Stack(
+      clipBehavior: Clip.none,
+      children: [
+        icon,
+        Positioned(
+          top: -4,
+          right: -6,
+          child: Container(
+            padding: const EdgeInsets.all(3),
+            constraints: const BoxConstraints(minWidth: 16, minHeight: 16),
+            decoration: const BoxDecoration(
+              color: AppColors.cta,
+              shape: BoxShape.circle,
+            ),
+            child: Text(
+              count > 99 ? '99+' : '$count',
+              style: const TextStyle(
+                color: Colors.white,
+                fontSize: 9,
+                fontWeight: FontWeight.w700,
+                height: 1,
+              ),
+              textAlign: TextAlign.center,
+            ),
+          ),
+        ),
+      ],
+    );
   }
 }

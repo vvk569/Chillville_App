@@ -6,6 +6,7 @@ import '../providers/menu_provider.dart';
 import '../theme/app_colors.dart';
 import '../widgets/chillville_logo.dart';
 import 'admin_category_screen.dart';
+import 'admin_orders_screen.dart';
 import 'admin_users_screen.dart';
 
 class AdminScreen extends StatelessWidget {
@@ -36,7 +37,14 @@ class AdminScreen extends StatelessWidget {
           ),
         ),
         actions: [
-          // Manage Users — primary admin only
+          IconButton(
+            icon: const Icon(Icons.receipt_long_outlined),
+            tooltip: 'Orders',
+            onPressed: () => Navigator.push(
+              context,
+              MaterialPageRoute(builder: (_) => const AdminOrdersScreen()),
+            ),
+          ),
           Consumer<AuthProvider>(
             builder: (context, auth, _) => auth.isPrimaryAdmin
                 ? IconButton(
@@ -69,35 +77,37 @@ class AdminScreen extends StatelessWidget {
           ),
         ],
       ),
-      body: SafeArea(
-        child: Consumer<MenuProvider>(
-          builder: (context, menu, _) => GridView.builder(
-            padding: const EdgeInsets.all(12),
-            gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-              crossAxisCount: 2,
-              crossAxisSpacing: 12,
-              mainAxisSpacing: 12,
-              childAspectRatio: 0.88,
-            ),
-            itemCount: categoryOrder.length,
-            itemBuilder: (context, index) {
-              final slug = categoryOrder[index];
-              final items = menu.getItemsByCategory(slug);
-              final unavailableCount =
-                  items.where((i) => !i.isAvailable).length;
-              return _AdminCategoryCard(
-                slug: slug,
-                itemCount: items.length,
-                unavailableCount: unavailableCount,
-                onTap: () => Navigator.push(
-                  context,
-                  MaterialPageRoute(
-                    builder: (_) => AdminCategoryScreen(slug: slug),
-                  ),
-                ),
-              );
-            },
+      body: Consumer<MenuProvider>(
+        builder: (context, menu, _) => GridView.builder(
+          padding: EdgeInsets.fromLTRB(
+            12, 12, 12,
+            kBottomNavigationBarHeight + MediaQuery.of(context).padding.bottom + 12,
           ),
+          physics: const AlwaysScrollableScrollPhysics(),
+          gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+            crossAxisCount: 2,
+            crossAxisSpacing: 12,
+            mainAxisSpacing: 12,
+            childAspectRatio: 0.88,
+          ),
+          itemCount: categoryOrder.length,
+          itemBuilder: (context, index) {
+            final slug = categoryOrder[index];
+            final items = menu.getItemsByCategory(slug);
+            final unavailableCount =
+                items.where((i) => !i.isAvailable).length;
+            return _AdminCategoryCard(
+              slug: slug,
+              itemCount: items.length,
+              unavailableCount: unavailableCount,
+              onTap: () => Navigator.push(
+                context,
+                MaterialPageRoute(
+                  builder: (_) => AdminCategoryScreen(slug: slug),
+                ),
+              ),
+            );
+          },
         ),
       ),
     );
@@ -141,7 +151,6 @@ class _AdminCategoryCard extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                // Emoji
                 Container(
                   width: 52,
                   height: 52,
@@ -165,7 +174,6 @@ class _AdminCategoryCard extends StatelessWidget {
                   ),
                 ),
                 const SizedBox(height: 6),
-                // Item count chips
                 Row(children: [
                   _Chip(label: '$itemCount item${itemCount == 1 ? '' : 's'}'),
                   if (unavailableCount > 0) ...[
@@ -180,7 +188,6 @@ class _AdminCategoryCard extends StatelessWidget {
               ],
             ),
           ),
-          // Arrow
           Positioned(
             top: 14,
             right: 14,
