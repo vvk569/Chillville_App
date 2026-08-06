@@ -4,7 +4,10 @@ import 'package:flutter/material.dart';
 import '../models/app_user.dart';
 
 class AuthProvider extends ChangeNotifier {
-  static const primaryAdminEmail = 'admin@chillvilletreats.com';
+  static const primaryAdminEmails = {
+    'admin@chillvilletreats.com',
+    'admin@urbanindulge.com',
+  };
 
   final _auth = FirebaseAuth.instance;
   final _db = FirebaseFirestore.instance;
@@ -16,7 +19,7 @@ class AuthProvider extends ChangeNotifier {
   bool get isLoggedIn => _currentUser != null;
   bool get isAdmin => _currentUser?.isAdmin ?? false;
   bool get isPrimaryAdmin =>
-      _currentUser?.email.toLowerCase() == primaryAdminEmail;
+      primaryAdminEmails.contains(_currentUser?.email.toLowerCase());
 
   Future<void> init() async {
     _auth.authStateChanges().listen((firebaseUser) async {
@@ -41,7 +44,7 @@ class AuthProvider extends ChangeNotifier {
           id: firebaseUser.uid,
           name: firebaseUser.displayName ?? '',
           email: firebaseUser.email ?? '',
-          isAdmin: firebaseUser.email?.toLowerCase() == primaryAdminEmail,
+          isAdmin: primaryAdminEmails.contains(firebaseUser.email?.toLowerCase()),
         );
       }
     } catch (_) {
@@ -76,7 +79,7 @@ class AuthProvider extends ChangeNotifier {
         password: password,
       );
       final uid = cred.user!.uid;
-      final isAdmin = email.trim().toLowerCase() == primaryAdminEmail;
+      final isAdmin = primaryAdminEmails.contains(email.trim().toLowerCase());
       await _db.collection('users').doc(uid).set({
         'id': uid,
         'name': name.trim(),
@@ -96,7 +99,7 @@ class AuthProvider extends ChangeNotifier {
   Future<String?> setAdminAccess(String email, {required bool grant}) async {
     if (!isPrimaryAdmin) return 'Only the primary admin can manage access.';
     final e = email.trim().toLowerCase();
-    if (e == primaryAdminEmail) return 'Cannot modify the primary admin account.';
+    if (primaryAdminEmails.contains(e)) return 'Cannot modify the primary admin account.';
 
     final query = await _db
         .collection('users')

@@ -27,7 +27,7 @@ class AdminUsersScreen extends StatelessWidget {
 
           final users = auth.getAllUsers();
           final others = users
-              .where((u) => u.email.toLowerCase() != AuthProvider.primaryAdminEmail)
+              .where((u) => !AuthProvider.primaryAdminEmails.contains(u.email.toLowerCase()))
               .toList();
 
           return Column(
