@@ -13,6 +13,25 @@ import 'screens/confirmation_screen.dart';
 import 'screens/admin_screen.dart';
 import 'theme/app_colors.dart';
 
+Page<T> _slidePage<T>(LocalKey key, Widget child) => CustomTransitionPage<T>(
+      key: key,
+      child: child,
+      transitionDuration: const Duration(milliseconds: 200),
+      reverseTransitionDuration: const Duration(milliseconds: 200),
+      transitionsBuilder: (context, animation, secondaryAnimation, child) =>
+          SlideTransition(
+        position: Tween<Offset>(
+          begin: const Offset(1.0, 0.0),
+          end: Offset.zero,
+        ).animate(CurvedAnimation(
+          parent: animation,
+          curve: Curves.easeOutCubic,
+          reverseCurve: Curves.easeInCubic,
+        )),
+        child: child,
+      ),
+    );
+
 final _rootNavigatorKey = GlobalKey<NavigatorState>();
 final _shellNavigatorKey = GlobalKey<NavigatorState>();
 
@@ -35,15 +54,17 @@ final GoRouter appRouter = GoRouter(
           routes: [
             GoRoute(
               path: ':category',
-              builder: (context, state) => CategoryScreen(
-                categorySlug: state.pathParameters['category']!,
+              pageBuilder: (context, state) => _slidePage(
+                state.pageKey,
+                CategoryScreen(categorySlug: state.pathParameters['category']!),
               ),
             ),
             GoRoute(
               path: 'item/:id',
               parentNavigatorKey: _rootNavigatorKey,
-              builder: (context, state) => ItemDetailScreen(
-                itemId: state.pathParameters['id']!,
+              pageBuilder: (context, state) => _slidePage(
+                state.pageKey,
+                ItemDetailScreen(itemId: state.pathParameters['id']!),
               ),
             ),
           ],
@@ -63,19 +84,23 @@ final GoRouter appRouter = GoRouter(
     GoRoute(
       path: '/checkout',
       parentNavigatorKey: _rootNavigatorKey,
-      builder: (context, state) => const CheckoutScreen(),
+      pageBuilder: (context, state) =>
+          _slidePage(state.pageKey, const CheckoutScreen()),
     ),
     GoRoute(
       path: '/checkout/confirmation',
       parentNavigatorKey: _rootNavigatorKey,
-      builder: (context, state) {
+      pageBuilder: (context, state) {
         final extra = state.extra as Map<String, dynamic>;
-        return ConfirmationScreen(
-          orderId: extra['orderId'] as String,
-          customerName: extra['customerName'] as String,
-          orderType: extra['orderType'] as String,
-          total: extra['total'] as int,
-          itemCount: extra['itemCount'] as int,
+        return _slidePage(
+          state.pageKey,
+          ConfirmationScreen(
+            orderId: extra['orderId'] as String,
+            customerName: extra['customerName'] as String,
+            orderType: extra['orderType'] as String,
+            total: extra['total'] as int,
+            itemCount: extra['itemCount'] as int,
+          ),
         );
       },
     ),

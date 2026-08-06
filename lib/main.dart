@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:provider/provider.dart';
 import 'firebase_options.dart';
+import 'models/category.dart';
 import 'services/notification_service.dart';
 import 'providers/admin_provider.dart';
 import 'providers/auth_provider.dart';
@@ -20,8 +21,26 @@ void main() async {
   runApp(const ChillvilleApp());
 }
 
-class ChillvilleApp extends StatelessWidget {
+class ChillvilleApp extends StatefulWidget {
   const ChillvilleApp({super.key});
+
+  @override
+  State<ChillvilleApp> createState() => _ChillvilleAppState();
+}
+
+class _ChillvilleAppState extends State<ChillvilleApp> {
+  bool _imagesCached = false;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (!_imagesCached) {
+      _imagesCached = true;
+      for (final slug in categoryOrder) {
+        precacheImage(AssetImage(slug.imagePath), context);
+      }
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
