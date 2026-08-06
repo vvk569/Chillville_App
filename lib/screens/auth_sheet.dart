@@ -386,7 +386,7 @@ class _HelpTab extends StatelessWidget {
           icon: Icons.lock_reset_outlined,
           title: 'Forgot your password?',
           body:
-              'Contact the store admin to reset your password.\nEmail: ${AuthProvider.primaryAdminEmail}',
+              'Contact the store admin to reset your password.\nEmail: ${AuthProvider.primaryAdminEmails.first}',
         ),
         const SizedBox(height: 16),
         _HelpItem(
@@ -399,7 +399,7 @@ class _HelpTab extends StatelessWidget {
         _HelpItem(
           icon: Icons.email_outlined,
           title: 'Contact us',
-          body: AuthProvider.primaryAdminEmail,
+          body: AuthProvider.primaryAdminEmails.first,
         ),
       ]),
     );
