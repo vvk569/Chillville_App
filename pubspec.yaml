@@ -27,6 +27,11 @@ dev_dependencies:
     sdk: flutter
   flutter_lints: ^6.0.0
 
+dependency_overrides:
+  # Avoid missing objective_c.framework dSYM warnings on App Store upload.
+  # See: https://github.com/dart-lang/native/issues/3004
+  objective_c: 9.1.0
+
 flutter:
   uses-material-design: true
   assets:
