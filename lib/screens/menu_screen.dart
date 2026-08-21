@@ -51,7 +51,7 @@ class MenuScreen extends StatelessWidget {
           final slug = categoryOrder[index];
           return CategoryCard(
             category: slug,
-            onTap: () => context.go('/menu/${slug.slug}'),
+            onTap: () => context.push('/menu/${slug.slug}'),
           );
         },
       ),

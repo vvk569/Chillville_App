@@ -5,6 +5,7 @@ import '../models/menu_item.dart';
 import '../providers/menu_provider.dart';
 import '../theme/app_colors.dart';
 import '../utils/currency.dart';
+import '../utils/page_transitions.dart';
 import '../widgets/menu_item_image.dart';
 import 'admin_item_form_screen.dart';
 
@@ -133,10 +134,8 @@ class AdminCategoryScreen extends StatelessWidget {
                     child: ElevatedButton.icon(
                       onPressed: () => Navigator.push(
                         context,
-                        MaterialPageRoute(
-                          builder: (_) =>
-                              AdminItemFormScreen(initialCategory: slug),
-                        ),
+                        instantRoute(
+                            (_) => AdminItemFormScreen(initialCategory: slug)),
                       ),
                       icon: const Icon(Icons.add, size: 18),
                       label: Text('Add New Item to ${slug.displayName}'),
@@ -167,8 +166,7 @@ class _AdminItemTile extends StatelessWidget {
       child: GestureDetector(
         onTap: () => Navigator.push(
           context,
-          MaterialPageRoute(
-              builder: (_) => AdminItemFormScreen(item: item)),
+          instantRoute((_) => AdminItemFormScreen(item: item)),
         ),
         child: Container(
           margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 5),
@@ -289,8 +287,7 @@ class _AdminItemTile extends StatelessWidget {
               GestureDetector(
                 onTap: () => Navigator.push(
                   context,
-                  MaterialPageRoute(
-                      builder: (_) => AdminItemFormScreen(item: item)),
+                  instantRoute((_) => AdminItemFormScreen(item: item)),
                 ),
                 child: Container(
                   padding: const EdgeInsets.all(7),

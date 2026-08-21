@@ -1,6 +1,7 @@
 import 'dart:io';
 import 'package:flutter/material.dart';
 import '../models/menu_item.dart';
+import '../utils/image_helpers.dart';
 
 /// Resolves a menu item's image:
 ///   1. imagePath starting with 'https://' → Image.network (Firebase Storage)
@@ -27,6 +28,7 @@ class MenuItemImage extends StatelessWidget {
   Widget build(BuildContext context) {
     final Widget imageChild;
     final path = item.imagePath;
+    final cacheDim = cacheDimension(context, size);
 
     if (path != null && path.startsWith('https://')) {
       imageChild = Image.network(
@@ -34,6 +36,8 @@ class MenuItemImage extends StatelessWidget {
         width: size,
         height: size,
         fit: fit,
+        cacheWidth: cacheDim,
+        cacheHeight: cacheDim,
         errorBuilder: (context, error, stackTrace) => _emoji(item.emoji, size),
       );
     } else if (path != null && path.startsWith('assets/')) {
@@ -42,6 +46,8 @@ class MenuItemImage extends StatelessWidget {
         width: size,
         height: size,
         fit: fit,
+        cacheWidth: cacheDim,
+        cacheHeight: cacheDim,
         errorBuilder: (context, error, stackTrace) => _emoji(item.emoji, size),
       );
     } else if (path != null) {
@@ -50,6 +56,8 @@ class MenuItemImage extends StatelessWidget {
         width: size,
         height: size,
         fit: fit,
+        cacheWidth: cacheDim,
+        cacheHeight: cacheDim,
         errorBuilder: (context, error, stackTrace) => _emoji(item.emoji, size),
       );
     } else {

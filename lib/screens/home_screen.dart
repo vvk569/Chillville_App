@@ -208,7 +208,7 @@ class HomeScreen extends StatelessWidget {
                 padding: const EdgeInsets.symmetric(horizontal: 16),
                 children: categoryOrder.map((slug) {
                   return GestureDetector(
-                    onTap: () => context.go('/menu/${slug.slug}'),
+                    onTap: () => context.push('/menu/${slug.slug}'),
                     child: Container(
                       margin: const EdgeInsets.only(right: 10),
                       width: 88,
@@ -323,7 +323,7 @@ class HomeScreen extends StatelessWidget {
                 return Consumer<CartProvider>(
                   builder: (context, cart, _) => MenuItemCard(
                     item: item,
-                    onTap: () => context.go('/menu/item/${item.id}'),
+                    onTap: () => context.push('/menu/item/${item.id}'),
                     onAddToCart: () => cart.addItem(item),
                   ),
                 );

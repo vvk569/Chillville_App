@@ -13,24 +13,9 @@ import 'screens/confirmation_screen.dart';
 import 'screens/admin_screen.dart';
 import 'theme/app_colors.dart';
 
-Page<T> _slidePage<T>(LocalKey key, Widget child) => CustomTransitionPage<T>(
-      key: key,
-      child: child,
-      transitionDuration: const Duration(milliseconds: 200),
-      reverseTransitionDuration: const Duration(milliseconds: 200),
-      transitionsBuilder: (context, animation, secondaryAnimation, child) =>
-          SlideTransition(
-        position: Tween<Offset>(
-          begin: const Offset(1.0, 0.0),
-          end: Offset.zero,
-        ).animate(CurvedAnimation(
-          parent: animation,
-          curve: Curves.easeOutCubic,
-          reverseCurve: Curves.easeInCubic,
-        )),
-        child: child,
-      ),
-    );
+/// Every route lands instantly, no animation — used app-wide.
+Page<T> _instantPage<T>(LocalKey key, Widget child) =>
+    NoTransitionPage<T>(key: key, child: child);
 
 final _rootNavigatorKey = GlobalKey<NavigatorState>();
 final _shellNavigatorKey = GlobalKey<NavigatorState>();
@@ -46,15 +31,18 @@ final GoRouter appRouter = GoRouter(
       routes: [
         GoRoute(
           path: '/',
-          builder: (context, state) => const HomeScreen(),
+          pageBuilder: (context, state) =>
+              _instantPage(state.pageKey, const HomeScreen()),
         ),
         GoRoute(
           path: '/menu',
-          builder: (context, state) => const MenuScreen(),
+          pageBuilder: (context, state) =>
+              _instantPage(state.pageKey, const MenuScreen()),
           routes: [
             GoRoute(
               path: ':category',
-              pageBuilder: (context, state) => _slidePage(
+              parentNavigatorKey: _rootNavigatorKey,
+              pageBuilder: (context, state) => _instantPage(
                 state.pageKey,
                 CategoryScreen(categorySlug: state.pathParameters['category']!),
               ),
@@ -62,7 +50,7 @@ final GoRouter appRouter = GoRouter(
             GoRoute(
               path: 'item/:id',
               parentNavigatorKey: _rootNavigatorKey,
-              pageBuilder: (context, state) => _slidePage(
+              pageBuilder: (context, state) => _instantPage(
                 state.pageKey,
                 ItemDetailScreen(itemId: state.pathParameters['id']!),
               ),
@@ -71,11 +59,13 @@ final GoRouter appRouter = GoRouter(
         ),
         GoRoute(
           path: '/cart',
-          builder: (context, state) => const CartScreen(),
+          pageBuilder: (context, state) =>
+              _instantPage(state.pageKey, const CartScreen()),
         ),
         GoRoute(
           path: '/admin',
-          builder: (context, state) => const AdminScreen(),
+          pageBuilder: (context, state) =>
+              _instantPage(state.pageKey, const AdminScreen()),
         ),
       ],
     ),
@@ -85,14 +75,14 @@ final GoRouter appRouter = GoRouter(
       path: '/checkout',
       parentNavigatorKey: _rootNavigatorKey,
       pageBuilder: (context, state) =>
-          _slidePage(state.pageKey, const CheckoutScreen()),
+          _instantPage(state.pageKey, const CheckoutScreen()),
     ),
     GoRoute(
       path: '/checkout/confirmation',
       parentNavigatorKey: _rootNavigatorKey,
       pageBuilder: (context, state) {
         final extra = state.extra as Map<String, dynamic>;
-        return _slidePage(
+        return _instantPage(
           state.pageKey,
           ConfirmationScreen(
             orderId: extra['orderId'] as String,

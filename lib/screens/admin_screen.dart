@@ -4,6 +4,7 @@ import '../models/category.dart';
 import '../providers/auth_provider.dart';
 import '../providers/menu_provider.dart';
 import '../theme/app_colors.dart';
+import '../utils/page_transitions.dart';
 import '../widgets/chillville_logo.dart';
 import 'admin_category_screen.dart';
 import 'admin_orders_screen.dart';
@@ -42,7 +43,7 @@ class AdminScreen extends StatelessWidget {
             tooltip: 'Orders',
             onPressed: () => Navigator.push(
               context,
-              MaterialPageRoute(builder: (_) => const AdminOrdersScreen()),
+              instantRoute((_) => const AdminOrdersScreen()),
             ),
           ),
           Consumer<AuthProvider>(
@@ -52,8 +53,7 @@ class AdminScreen extends StatelessWidget {
                     tooltip: 'Manage Users',
                     onPressed: () => Navigator.push(
                       context,
-                      MaterialPageRoute(
-                          builder: (_) => const AdminUsersScreen()),
+                      instantRoute((_) => const AdminUsersScreen()),
                     ),
                   )
                 : const SizedBox.shrink(),
@@ -102,9 +102,7 @@ class AdminScreen extends StatelessWidget {
               unavailableCount: unavailableCount,
               onTap: () => Navigator.push(
                 context,
-                MaterialPageRoute(
-                  builder: (_) => AdminCategoryScreen(slug: slug),
-                ),
+                instantRoute((_) => AdminCategoryScreen(slug: slug)),
               ),
             );
           },

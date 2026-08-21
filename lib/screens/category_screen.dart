@@ -128,7 +128,7 @@ class CategoryScreen extends StatelessWidget {
             return Consumer<CartProvider>(
               builder: (context, cart, _) => MenuItemCard(
                 item: item,
-                onTap: () => context.go('/menu/item/${item.id}'),
+                onTap: () => context.push('/menu/item/${item.id}'),
                 onAddToCart: () {
                   cart.addItem(item);
                   HapticFeedback.lightImpact();
