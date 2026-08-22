@@ -7,6 +7,7 @@ import '../models/category.dart';
 import '../providers/cart_provider.dart';
 import '../providers/menu_provider.dart';
 import '../theme/app_colors.dart';
+import '../widgets/app_bottom_nav_bar.dart';
 import '../widgets/menu_item_card.dart';
 
 class CategoryScreen extends StatelessWidget {
@@ -35,6 +36,8 @@ class CategoryScreen extends StatelessWidget {
     final items = context.watch<MenuProvider>().getAvailableByCategory(slug);
 
     return Scaffold(
+      extendBody: true,
+      bottomNavigationBar: const AppBottomNavBar(currentIndex: 1),
       body: NestedScrollView(
         headerSliverBuilder: (context, innerBoxIsScrolled) => [
           SliverAppBar(
@@ -46,6 +49,23 @@ class CategoryScreen extends StatelessWidget {
             surfaceTintColor: Colors.transparent,
             elevation: 0,
             scrolledUnderElevation: 0,
+            leading: Padding(
+              padding: const EdgeInsets.all(8),
+              child: Material(
+                color: AppColors.primary,
+                shape: const CircleBorder(),
+                elevation: 2,
+                child: InkWell(
+                  customBorder: const CircleBorder(),
+                  onTap: () => context.pop(),
+                  child: const Padding(
+                    padding: EdgeInsets.all(8),
+                    child: Icon(Icons.arrow_back,
+                        color: AppColors.textPrimary, size: 20),
+                  ),
+                ),
+              ),
+            ),
             title: Text(
               slug.displayName,
               style: const TextStyle(
