@@ -15,6 +15,11 @@ class MenuItem {
   /// Asset path ('assets/images/…') OR absolute file path for admin-picked photos.
   final String? imagePath;
   final bool isAvailable;
+  /// Optional grouping within a category, e.g. 'Cookies' under Bakery.
+  final String? subcategory;
+  /// Optional finer grouping within a subcategory's own screen,
+  /// e.g. 'Regular Cookies' vs 'Chillville Royale' under Bakery > Cookies.
+  final String? subSection;
 
   const MenuItem({
     required this.id,
@@ -26,6 +31,8 @@ class MenuItem {
     this.popular = false,
     this.imagePath,
     this.isAvailable = true,
+    this.subcategory,
+    this.subSection,
   });
 
   MenuItem copyWith({
@@ -37,6 +44,8 @@ class MenuItem {
     bool? popular,
     Object? imagePath = _kImageSentinel,
     bool? isAvailable,
+    String? subcategory,
+    String? subSection,
   }) {
     return MenuItem(
       id: id,
@@ -50,6 +59,8 @@ class MenuItem {
           ? this.imagePath
           : imagePath as String?,
       isAvailable: isAvailable ?? this.isAvailable,
+      subcategory: subcategory ?? this.subcategory,
+      subSection: subSection ?? this.subSection,
     );
   }
 
@@ -63,6 +74,8 @@ class MenuItem {
         'popular': popular,
         'imagePath': imagePath,
         'isAvailable': isAvailable,
+        'subcategory': subcategory,
+        'subSection': subSection,
       };
 
   factory MenuItem.fromJson(Map<String, dynamic> json) => MenuItem(
@@ -78,6 +91,8 @@ class MenuItem {
         popular: json['popular'] as bool? ?? false,
         imagePath: json['imagePath'] as String?,
         isAvailable: json['isAvailable'] as bool? ?? true,
+        subcategory: json['subcategory'] as String?,
+        subSection: json['subSection'] as String?,
       );
 
   Map<String, dynamic> toFirestore() => toJson();

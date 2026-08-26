@@ -38,6 +38,7 @@ flutter:
     - assets/images/
     - assets/images/categories/
     - assets/images/boba/
+    - assets/images/subcategories/
     - assets/fonts/
   fonts:
     - family: PlayfairDisplay

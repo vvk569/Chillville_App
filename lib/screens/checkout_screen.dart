@@ -380,30 +380,49 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                           .map((item) => Padding(
                                 padding:
                                     const EdgeInsets.symmetric(vertical: 6),
-                                child: Row(
+                                child: Column(
+                                  crossAxisAlignment:
+                                      CrossAxisAlignment.start,
                                   children: [
-                                    Text(item.menuItem.emoji,
-                                        style:
-                                            const TextStyle(fontSize: 16)),
-                                    const SizedBox(width: 8),
-                                    Expanded(
-                                      child: Text(
-                                        '${item.menuItem.name} × ${item.quantity}',
-                                        style: const TextStyle(
-                                          fontSize: 14,
-                                          color: AppColors.textPrimary,
-                                          fontWeight: FontWeight.w500,
+                                    Row(
+                                      children: [
+                                        Text(item.menuItem.emoji,
+                                            style: const TextStyle(
+                                                fontSize: 16)),
+                                        const SizedBox(width: 8),
+                                        Expanded(
+                                          child: Text(
+                                            '${item.menuItem.name} × ${item.quantity}',
+                                            style: const TextStyle(
+                                              fontSize: 14,
+                                              color: AppColors.textPrimary,
+                                              fontWeight: FontWeight.w500,
+                                            ),
+                                          ),
+                                        ),
+                                        Text(
+                                          formatPrice(item.subtotalInCents),
+                                          style: const TextStyle(
+                                            fontSize: 14,
+                                            fontWeight: FontWeight.w700,
+                                            color: AppColors.textPrimary,
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                    if (item.toppings.isNotEmpty)
+                                      Padding(
+                                        padding: const EdgeInsets.only(
+                                            left: 24, top: 2),
+                                        child: Text(
+                                          '+ ${item.toppings.map((t) => t.name).join(', ')}',
+                                          style: const TextStyle(
+                                            fontSize: 12,
+                                            color: AppColors.textMuted,
+                                            fontStyle: FontStyle.italic,
+                                          ),
                                         ),
                                       ),
-                                    ),
-                                    Text(
-                                      formatPrice(item.subtotalInCents),
-                                      style: const TextStyle(
-                                        fontSize: 14,
-                                        fontWeight: FontWeight.w700,
-                                        color: AppColors.textPrimary,
-                                      ),
-                                    ),
                                   ],
                                 ),
                               ))

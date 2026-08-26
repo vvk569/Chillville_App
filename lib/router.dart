@@ -6,6 +6,7 @@ import 'screens/home_screen.dart';
 import 'screens/menu_screen.dart';
 import 'screens/category_screen.dart';
 import 'screens/item_detail_screen.dart';
+import 'screens/subcategory_screen.dart';
 import 'screens/cart_screen.dart';
 import 'screens/checkout_screen.dart';
 import 'screens/confirmation_screen.dart';
@@ -38,14 +39,11 @@ final GoRouter appRouter = GoRouter(
           pageBuilder: (context, state) =>
               _instantPage(state.pageKey, const MenuScreen()),
           routes: [
-            GoRoute(
-              path: ':category',
-              parentNavigatorKey: _rootNavigatorKey,
-              pageBuilder: (context, state) => _instantPage(
-                state.pageKey,
-                CategoryScreen(categorySlug: state.pathParameters['category']!),
-              ),
-            ),
+            // Declared before ':category' — go_router matches routes in
+            // declaration order, and ':category'/':subcategory' are fully
+            // dynamic segments that would otherwise swallow 'item/:id' too
+            // (matching category='item', subcategory=<id>) before this
+            // more specific literal route ever gets a chance to match.
             GoRoute(
               path: 'item/:id',
               parentNavigatorKey: _rootNavigatorKey,
@@ -53,6 +51,28 @@ final GoRouter appRouter = GoRouter(
                 state.pageKey,
                 ItemDetailScreen(itemId: state.pathParameters['id']!),
               ),
+            ),
+            GoRoute(
+              path: ':category',
+              parentNavigatorKey: _rootNavigatorKey,
+              pageBuilder: (context, state) => _instantPage(
+                state.pageKey,
+                CategoryScreen(categorySlug: state.pathParameters['category']!),
+              ),
+              routes: [
+                GoRoute(
+                  path: ':subcategory',
+                  parentNavigatorKey: _rootNavigatorKey,
+                  pageBuilder: (context, state) => _instantPage(
+                    state.pageKey,
+                    SubcategoryScreen(
+                      categorySlug: state.pathParameters['category']!,
+                      subcategorySlugParam:
+                          state.pathParameters['subcategory']!,
+                    ),
+                  ),
+                ),
+              ],
             ),
           ],
         ),

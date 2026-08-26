@@ -40,12 +40,14 @@ class OrderLineItem {
   final String emoji;
   final int quantity;
   final int subtotalInCents;
+  final List<String> toppingNames;
 
   const OrderLineItem({
     required this.name,
     required this.emoji,
     required this.quantity,
     required this.subtotalInCents,
+    this.toppingNames = const [],
   });
 
   Map<String, dynamic> toMap() => {
@@ -53,6 +55,7 @@ class OrderLineItem {
         'emoji': emoji,
         'quantity': quantity,
         'subtotalInCents': subtotalInCents,
+        'toppingNames': toppingNames,
       };
 
   factory OrderLineItem.fromMap(Map<String, dynamic> m) => OrderLineItem(
@@ -60,6 +63,9 @@ class OrderLineItem {
         emoji: m['emoji'] as String? ?? '',
         quantity: m['quantity'] as int,
         subtotalInCents: m['subtotalInCents'] as int,
+        toppingNames: (m['toppingNames'] as List<dynamic>? ?? [])
+            .map((e) => e as String)
+            .toList(),
       );
 
   factory OrderLineItem.fromCartItem(CartItem c) => OrderLineItem(
@@ -67,6 +73,7 @@ class OrderLineItem {
         emoji: c.menuItem.emoji,
         quantity: c.quantity,
         subtotalInCents: c.subtotalInCents,
+        toppingNames: c.toppings.map((t) => t.name).toList(),
       );
 }
 

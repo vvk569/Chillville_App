@@ -57,19 +57,24 @@ class MenuProvider extends ChangeNotifier {
     );
   }
 
+  /// Adds any seed items not yet in Firestore (by id). Never overwrites or
+  /// removes existing docs, so it's safe to run on every launch — this is
+  /// how new menu items added to the seed data reach an already-populated
+  /// live Firestore collection.
   Future<void> _trySeed() async {
     try {
-      final snap = await _db.collection(_collection).limit(1).get();
-      if (snap.docs.isEmpty) await _seed();
-    } catch (_) {}
-  }
+      final snap = await _db.collection(_collection).get();
+      final existingIds = snap.docs.map((d) => d.id).toSet();
+      final missing =
+          seed.menuItems.where((item) => !existingIds.contains(item.id));
+      if (missing.isEmpty) return;
 
-  Future<void> _seed() async {
-    final batch = _db.batch();
-    for (final item in seed.menuItems) {
-      batch.set(_db.collection(_collection).doc(item.id), item.toFirestore());
-    }
-    await batch.commit();
+      final batch = _db.batch();
+      for (final item in missing) {
+        batch.set(_db.collection(_collection).doc(item.id), item.toFirestore());
+      }
+      await batch.commit();
+    } catch (_) {}
   }
 
   Future<void> addItem(MenuItem item) async {

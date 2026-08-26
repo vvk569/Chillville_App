@@ -92,9 +92,9 @@ class CartScreen extends StatelessWidget {
                     final item = cart.items[index];
                     return CartLineItem(
                       item: item,
-                      onRemove: () => cart.removeItem(item.menuItem.id),
+                      onRemove: () => cart.removeItem(item.lineKey),
                       onUpdateQuantity: (qty) =>
-                          cart.updateQuantity(item.menuItem.id, qty),
+                          cart.updateQuantity(item.lineKey, qty),
                     );
                   },
                 ),

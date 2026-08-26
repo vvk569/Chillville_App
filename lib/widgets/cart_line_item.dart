@@ -91,12 +91,23 @@ class CartLineItem extends StatelessWidget {
                 ),
                 const SizedBox(height: 3),
                 Text(
-                  '${formatPrice(item.menuItem.priceInCents)} each',
+                  '${formatPrice(item.unitPriceInCents)} each',
                   style: const TextStyle(
                     fontSize: 12,
                     color: AppColors.textMuted,
                   ),
                 ),
+                if (item.toppings.isNotEmpty) ...[
+                  const SizedBox(height: 3),
+                  Text(
+                    '+ ${item.toppings.map((t) => t.name).join(', ')}',
+                    style: const TextStyle(
+                      fontSize: 12,
+                      color: AppColors.textMuted,
+                      fontStyle: FontStyle.italic,
+                    ),
+                  ),
+                ],
                 const SizedBox(height: 10),
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,

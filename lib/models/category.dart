@@ -120,3 +120,42 @@ const List<CategorySlug> categoryOrder = [
   CategorySlug.shakes,
   CategorySlug.lunch,
 ];
+
+/// Section order for Boba's subcategory groupings.
+const List<String> bobaSubcategoryOrder = [
+  'Milk Teas',
+  'Fruit Teas',
+  'Matcha Mood',
+  'Premium Teas',
+  'Slushies',
+];
+
+/// Section order for Bakery's subcategory groupings.
+const List<String> bakerySubcategoryOrder = [
+  'Cookies',
+  'Muffins',
+];
+
+/// Categories whose subcategories are shown as tappable tiles that drill
+/// into their own screen, rather than as inline sections on the category
+/// screen itself (that's Boba's behavior).
+const Set<CategorySlug> drillDownSubcategoryCategories = {
+  CategorySlug.bakery,
+};
+
+/// URL-safe slug for a subcategory name, e.g. 'Cookies' -> 'cookies'.
+String subcategorySlug(String name) => name
+    .toLowerCase()
+    .replaceAll(RegExp(r"[^a-z0-9]+"), '-')
+    .replaceAll(RegExp(r'^-+|-+$'), '');
+
+/// Optional photo for a subcategory tile (e.g. on the Bakery screen).
+/// Falls back to a plain text tile when there's no image for it yet.
+String? subcategoryImagePath(String name) {
+  switch (name) {
+    case 'Muffins':
+      return 'assets/images/subcategories/muffins.jpg';
+    default:
+      return null;
+  }
+}

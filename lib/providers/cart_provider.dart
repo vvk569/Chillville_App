@@ -3,7 +3,9 @@ import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../models/menu_item.dart';
 import '../models/cart_item.dart';
+import '../models/topping.dart';
 import '../data/menu_data.dart';
+import '../data/toppings_data.dart';
 
 class CartProvider extends ChangeNotifier {
   final List<CartItem> _items = [];
@@ -20,29 +22,31 @@ class CartProvider extends ChangeNotifier {
   int get subtotalInCents =>
       _items.fold(0, (sum, i) => sum + i.subtotalInCents);
 
-  void addItem(MenuItem item) {
-    final index = _items.indexWhere((i) => i.menuItem.id == item.id);
+  void addItem(MenuItem item, {List<Topping> toppings = const [], int quantity = 1}) {
+    final newLineKey = CartItem(menuItem: item, toppings: toppings).lineKey;
+    final index = _items.indexWhere((i) => i.lineKey == newLineKey);
     if (index >= 0) {
-      _items[index] = _items[index].copyWith(quantity: _items[index].quantity + 1);
+      _items[index] =
+          _items[index].copyWith(quantity: _items[index].quantity + quantity);
     } else {
-      _items.add(CartItem(menuItem: item));
+      _items.add(CartItem(menuItem: item, quantity: quantity, toppings: toppings));
     }
     _saveToStorage();
     notifyListeners();
   }
 
-  void removeItem(String itemId) {
-    _items.removeWhere((i) => i.menuItem.id == itemId);
+  void removeItem(String lineKey) {
+    _items.removeWhere((i) => i.lineKey == lineKey);
     _saveToStorage();
     notifyListeners();
   }
 
-  void updateQuantity(String itemId, int quantity) {
+  void updateQuantity(String lineKey, int quantity) {
     if (quantity <= 0) {
-      removeItem(itemId);
+      removeItem(lineKey);
       return;
     }
-    final index = _items.indexWhere((i) => i.menuItem.id == itemId);
+    final index = _items.indexWhere((i) => i.lineKey == lineKey);
     if (index >= 0) {
       _items[index] = _items[index].copyWith(quantity: quantity);
       _saveToStorage();
@@ -71,7 +75,17 @@ class CartProvider extends ChangeNotifier {
         for (final entry in data) {
           final item = getItemById(entry['id'] as String);
           if (item != null) {
-            _items.add(CartItem(menuItem: item, quantity: entry['quantity'] as int));
+            final toppingIds =
+                (entry['toppingIds'] as List<dynamic>? ?? []).cast<String>();
+            final itemToppings = toppingIds
+                .map(toppingById)
+                .whereType<Topping>()
+                .toList();
+            _items.add(CartItem(
+              menuItem: item,
+              quantity: entry['quantity'] as int,
+              toppings: itemToppings,
+            ));
           }
         }
         notifyListeners();

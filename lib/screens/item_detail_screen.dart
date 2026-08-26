@@ -3,7 +3,9 @@ import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 
+import '../data/toppings_data.dart';
 import '../models/category.dart';
+import '../models/topping.dart';
 import '../providers/cart_provider.dart';
 import '../providers/menu_provider.dart';
 import '../theme/app_colors.dart';
@@ -23,6 +25,13 @@ class ItemDetailScreen extends StatefulWidget {
 class _ItemDetailScreenState extends State<ItemDetailScreen> {
   int _quantity = 1;
   bool _added = false;
+  final Set<String> _selectedToppingIds = {};
+
+  List<Topping> get _selectedToppings =>
+      toppings.where((t) => _selectedToppingIds.contains(t.id)).toList();
+
+  int get _toppingsCostInCents =>
+      _selectedToppings.fold(0, (sum, t) => sum + t.priceInCents);
 
   @override
   Widget build(BuildContext context) {
@@ -200,6 +209,93 @@ class _ItemDetailScreenState extends State<ItemDetailScreen> {
                           ),
                           const SizedBox(height: 24),
 
+                          // Toppings (Boba only)
+                          if (item.categorySlug == CategorySlug.boba) ...[
+                            const Text(
+                              'Customize your drink',
+                              style: TextStyle(
+                                fontSize: 15,
+                                fontWeight: FontWeight.w700,
+                                color: AppColors.textPrimary,
+                              ),
+                            ),
+                            const SizedBox(height: 4),
+                            const Text(
+                              'Optional add-ons',
+                              style: TextStyle(
+                                fontSize: 12,
+                                color: AppColors.textMuted,
+                              ),
+                            ),
+                            const SizedBox(height: 12),
+                            for (final group in toppingGroupOrder)
+                              if (toppings.any((t) => t.group == group))
+                                Padding(
+                                  padding: const EdgeInsets.only(bottom: 14),
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      Text(
+                                        group,
+                                        style: const TextStyle(
+                                          fontSize: 13,
+                                          fontWeight: FontWeight.w700,
+                                          color: AppColors.textSecondary,
+                                        ),
+                                      ),
+                                      const SizedBox(height: 8),
+                                      Wrap(
+                                        spacing: 8,
+                                        runSpacing: 8,
+                                        children: toppings
+                                            .where((t) => t.group == group)
+                                            .map((t) {
+                                          final selected =
+                                              _selectedToppingIds
+                                                  .contains(t.id);
+                                          return FilterChip(
+                                            label: Text(
+                                                '${t.name}  +${formatPrice(t.priceInCents)}'),
+                                            selected: selected,
+                                            showCheckmark: false,
+                                            onSelected: (v) => setState(() {
+                                              if (v) {
+                                                _selectedToppingIds.add(t.id);
+                                              } else {
+                                                _selectedToppingIds
+                                                    .remove(t.id);
+                                              }
+                                            }),
+                                            backgroundColor:
+                                                AppColors.surfaceWarm,
+                                            selectedColor: AppColors.cta
+                                                .withValues(alpha: 0.18),
+                                            labelStyle: TextStyle(
+                                              fontSize: 12.5,
+                                              fontWeight: selected
+                                                  ? FontWeight.w700
+                                                  : FontWeight.w500,
+                                              color: selected
+                                                  ? AppColors.ctaDeep
+                                                  : AppColors.textSecondary,
+                                            ),
+                                            shape: StadiumBorder(
+                                              side: BorderSide(
+                                                color: selected
+                                                    ? AppColors.ctaDeep
+                                                    : AppColors.border,
+                                              ),
+                                            ),
+                                          );
+                                        }).toList(),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                            const SizedBox(height: 4),
+                          ],
+
                           // Quantity
                           Container(
                             padding: const EdgeInsets.symmetric(
@@ -258,7 +354,9 @@ class _ItemDetailScreenState extends State<ItemDetailScreen> {
                                   ),
                                 ),
                                 Text(
-                                  formatPrice(item.priceInCents * _quantity),
+                                  formatPrice((item.priceInCents +
+                                          _toppingsCostInCents) *
+                                      _quantity),
                                   style: const TextStyle(
                                     fontSize: 22,
                                     fontWeight: FontWeight.w900,
@@ -298,9 +396,9 @@ class _ItemDetailScreenState extends State<ItemDetailScreen> {
                       width: double.infinity,
                       child: ElevatedButton(
                         onPressed: () {
-                          for (int i = 0; i < _quantity; i++) {
-                            cart.addItem(item);
-                          }
+                          cart.addItem(item,
+                              toppings: _selectedToppings,
+                              quantity: _quantity);
                           HapticFeedback.mediumImpact();
                           setState(() => _added = true);
                           Future.delayed(const Duration(seconds: 2),
@@ -319,7 +417,7 @@ class _ItemDetailScreenState extends State<ItemDetailScreen> {
                         child: Text(
                           _added
                               ? '✓ Added to Cart!'
-                              : 'Add $_quantity to Cart  ·  ${formatPrice(item.priceInCents * _quantity)}',
+                              : 'Add $_quantity to Cart  ·  ${formatPrice((item.priceInCents + _toppingsCostInCents) * _quantity)}',
                           style: const TextStyle(
                             fontSize: 16,
                             fontWeight: FontWeight.w700,

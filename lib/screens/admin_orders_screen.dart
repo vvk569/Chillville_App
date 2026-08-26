@@ -197,28 +197,45 @@ class _OrderCard extends StatelessWidget {
               children: order.items
                   .map((item) => Padding(
                         padding: const EdgeInsets.only(bottom: 4),
-                        child: Row(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            Text(item.emoji,
-                                style: const TextStyle(fontSize: 14)),
-                            const SizedBox(width: 6),
-                            Expanded(
-                              child: Text(
-                                '${item.name} × ${item.quantity}',
-                                style: const TextStyle(
-                                  fontSize: 13,
-                                  color: AppColors.textPrimary,
-                                  fontWeight: FontWeight.w500,
+                            Row(
+                              children: [
+                                Text(item.emoji,
+                                    style: const TextStyle(fontSize: 14)),
+                                const SizedBox(width: 6),
+                                Expanded(
+                                  child: Text(
+                                    '${item.name} × ${item.quantity}',
+                                    style: const TextStyle(
+                                      fontSize: 13,
+                                      color: AppColors.textPrimary,
+                                      fontWeight: FontWeight.w500,
+                                    ),
+                                  ),
+                                ),
+                                Text(
+                                  formatPrice(item.subtotalInCents),
+                                  style: const TextStyle(
+                                    fontSize: 13,
+                                    color: AppColors.textSecondary,
+                                  ),
+                                ),
+                              ],
+                            ),
+                            if (item.toppingNames.isNotEmpty)
+                              Padding(
+                                padding: const EdgeInsets.only(left: 20, top: 2),
+                                child: Text(
+                                  '+ ${item.toppingNames.join(', ')}',
+                                  style: const TextStyle(
+                                    fontSize: 11.5,
+                                    color: AppColors.textMuted,
+                                    fontStyle: FontStyle.italic,
+                                  ),
                                 ),
                               ),
-                            ),
-                            Text(
-                              formatPrice(item.subtotalInCents),
-                              style: const TextStyle(
-                                fontSize: 13,
-                                color: AppColors.textSecondary,
-                              ),
-                            ),
                           ],
                         ),
                       ))
