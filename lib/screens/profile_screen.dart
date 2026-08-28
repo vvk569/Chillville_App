@@ -2,8 +2,10 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 
+import '../models/user_role.dart';
 import '../providers/auth_provider.dart';
 import '../theme/app_colors.dart';
+import '../utils/dob.dart';
 import '../utils/page_transitions.dart';
 import 'edit_profile_screen.dart';
 
@@ -98,6 +100,14 @@ class ProfileScreen extends StatelessWidget {
                                 color: AppColors.textMuted,
                               )),
                         ],
+                        if (user.dob != null && user.dob!.isNotEmpty) ...[
+                          const SizedBox(height: 2),
+                          Text(formatDob(user.dob!),
+                              style: const TextStyle(
+                                fontSize: 13,
+                                color: AppColors.textMuted,
+                              )),
+                        ],
                         if (auth.isAdmin) ...[
                           const SizedBox(height: 8),
                           Container(
@@ -108,9 +118,7 @@ class ProfileScreen extends StatelessWidget {
                               borderRadius: BorderRadius.circular(20),
                             ),
                             child: Text(
-                              auth.isPrimaryAdmin
-                                  ? '✦  Primary Admin'
-                                  : '✦  Admin',
+                              '✦  ${user.role.label}',
                               style: const TextStyle(
                                 fontSize: 11,
                                 fontWeight: FontWeight.w700,

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../models/category.dart';
+import '../models/user_role.dart';
 import '../providers/auth_provider.dart';
 import '../providers/menu_provider.dart';
 import '../theme/app_colors.dart';
@@ -20,18 +21,22 @@ class AdminScreen extends StatelessWidget {
       appBar: AppBar(
         title: const ChillvilleLogo(variant: LogoVariant.compact),
         centerTitle: false,
-        bottom: const PreferredSize(
-          preferredSize: Size.fromHeight(28),
+        bottom: PreferredSize(
+          preferredSize: const Size.fromHeight(28),
           child: Padding(
-            padding: EdgeInsets.fromLTRB(16, 0, 16, 8),
+            padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
             child: Align(
               alignment: Alignment.centerLeft,
-              child: Text(
-                'Tap a category to manage its items.',
-                style: TextStyle(
-                  fontSize: 13,
-                  color: AppColors.textMuted,
-                  fontWeight: FontWeight.w500,
+              child: Consumer<AuthProvider>(
+                builder: (context, auth, _) => Text(
+                  (auth.currentUser?.role ?? UserRole.user).canManageMenu
+                      ? 'Tap a category to manage its items.'
+                      : 'Manage orders as they come in.',
+                  style: const TextStyle(
+                    fontSize: 13,
+                    color: AppColors.textMuted,
+                    fontWeight: FontWeight.w500,
+                  ),
                 ),
               ),
             ),
@@ -47,10 +52,10 @@ class AdminScreen extends StatelessWidget {
             ),
           ),
           Consumer<AuthProvider>(
-            builder: (context, auth, _) => auth.isPrimaryAdmin
+            builder: (context, auth, _) => auth.canAssignRoles
                 ? IconButton(
                     icon: const Icon(Icons.manage_accounts_outlined),
-                    tooltip: 'Manage Users',
+                    tooltip: 'Manage Roles',
                     onPressed: () => Navigator.push(
                       context,
                       instantRoute((_) => const AdminUsersScreen()),
@@ -58,55 +63,94 @@ class AdminScreen extends StatelessWidget {
                   )
                 : const SizedBox.shrink(),
           ),
-          Container(
-            margin: const EdgeInsets.only(right: 16),
-            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-            decoration: BoxDecoration(
-              color: AppColors.cta,
-              borderRadius: BorderRadius.circular(20),
-            ),
-            child: const Text(
-              'Admin',
-              style: TextStyle(
-                fontSize: 11,
-                fontWeight: FontWeight.w700,
-                color: Colors.white,
-                letterSpacing: 0.5,
+          Consumer<AuthProvider>(
+            builder: (context, auth, _) => Container(
+              margin: const EdgeInsets.only(right: 16),
+              padding:
+                  const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+              decoration: BoxDecoration(
+                color: AppColors.cta,
+                borderRadius: BorderRadius.circular(20),
+              ),
+              child: Text(
+                auth.currentUser?.role.label ?? 'Admin',
+                style: const TextStyle(
+                  fontSize: 11,
+                  fontWeight: FontWeight.w700,
+                  color: Colors.white,
+                  letterSpacing: 0.5,
+                ),
               ),
             ),
           ),
         ],
       ),
-      body: Consumer<MenuProvider>(
-        builder: (context, menu, _) => GridView.builder(
-          padding: EdgeInsets.fromLTRB(
-            12, 12, 12,
-            kBottomNavigationBarHeight + MediaQuery.of(context).padding.bottom + 12,
-          ),
-          physics: const AlwaysScrollableScrollPhysics(),
-          gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-            crossAxisCount: 2,
-            crossAxisSpacing: 12,
-            mainAxisSpacing: 12,
-            childAspectRatio: 0.88,
-          ),
-          itemCount: categoryOrder.length,
-          itemBuilder: (context, index) {
-            final slug = categoryOrder[index];
-            final items = menu.getItemsByCategory(slug);
-            final unavailableCount =
-                items.where((i) => !i.isAvailable).length;
-            return _AdminCategoryCard(
-              slug: slug,
-              itemCount: items.length,
-              unavailableCount: unavailableCount,
-              onTap: () => Navigator.push(
-                context,
-                instantRoute((_) => AdminCategoryScreen(slug: slug)),
+      body: Consumer<AuthProvider>(
+        builder: (context, auth, _) {
+          final role = auth.currentUser?.role ?? UserRole.user;
+          if (!role.canManageMenu) {
+            return Center(
+              child: Padding(
+                padding: const EdgeInsets.all(32),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    const Icon(Icons.receipt_long_outlined,
+                        size: 40, color: AppColors.textMuted),
+                    const SizedBox(height: 12),
+                    const Text('Orders access',
+                        style: TextStyle(
+                          fontFamily: 'PlayfairDisplay',
+                          fontSize: 18,
+                          fontWeight: FontWeight.w700,
+                          color: AppColors.textPrimary,
+                        )),
+                    const SizedBox(height: 6),
+                    const Text(
+                      'Tap the receipt icon above to view and manage orders.',
+                      style:
+                          TextStyle(fontSize: 13, color: AppColors.textMuted),
+                      textAlign: TextAlign.center,
+                    ),
+                  ],
+                ),
               ),
             );
-          },
-        ),
+          }
+          return Consumer<MenuProvider>(
+            builder: (context, menu, _) => GridView.builder(
+              padding: EdgeInsets.fromLTRB(
+                12, 12, 12,
+                kBottomNavigationBarHeight +
+                    MediaQuery.of(context).padding.bottom +
+                    12,
+              ),
+              physics: const AlwaysScrollableScrollPhysics(),
+              gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                crossAxisCount: 2,
+                crossAxisSpacing: 12,
+                mainAxisSpacing: 12,
+                childAspectRatio: 0.88,
+              ),
+              itemCount: categoryOrder.length,
+              itemBuilder: (context, index) {
+                final slug = categoryOrder[index];
+                final items = menu.getItemsByCategory(slug);
+                final unavailableCount =
+                    items.where((i) => !i.isAvailable).length;
+                return _AdminCategoryCard(
+                  slug: slug,
+                  itemCount: items.length,
+                  unavailableCount: unavailableCount,
+                  onTap: () => Navigator.push(
+                    context,
+                    instantRoute((_) => AdminCategoryScreen(slug: slug)),
+                  ),
+                );
+              },
+            ),
+          );
+        },
       ),
     );
   }

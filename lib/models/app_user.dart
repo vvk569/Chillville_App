@@ -1,27 +1,34 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'user_role.dart';
 
 class AppUser {
   final String id;
   final String name;
   final String email;
   final String? phone;
-  final bool isAdmin;
+  /// Stored as an ISO date string, e.g. '1990-01-15'.
+  final String? dob;
+  final UserRole role;
 
   const AppUser({
     required this.id,
     required this.name,
     required this.email,
     this.phone,
-    this.isAdmin = false,
+    this.dob,
+    this.role = UserRole.user,
   });
 
-  AppUser copyWith({String? name, String? phone, bool? isAdmin}) {
+  bool get isAdmin => role.hasAdminAccess;
+
+  AppUser copyWith({String? name, String? phone, String? dob, UserRole? role}) {
     return AppUser(
       id: id,
       name: name ?? this.name,
       email: email,
       phone: phone ?? this.phone,
-      isAdmin: isAdmin ?? this.isAdmin,
+      dob: dob ?? this.dob,
+      role: role ?? this.role,
     );
   }
 
@@ -30,17 +37,26 @@ class AppUser {
         'name': name,
         'email': email,
         'phone': phone,
-        'isAdmin': isAdmin,
+        'dob': dob,
+        'role': role.name,
+        // Kept alongside 'role' for any external/legacy readers.
+        'isAdmin': role.hasAdminAccess,
       };
 
   factory AppUser.fromFirestore(DocumentSnapshot doc) {
     final data = doc.data() as Map<String, dynamic>;
+    final roleKey = data['role'] as String?;
+    final legacyIsAdmin = data['isAdmin'] as bool? ?? false;
+    final role = roleKey != null
+        ? userRoleFromKey(roleKey)
+        : (legacyIsAdmin ? UserRole.admin : UserRole.user);
     return AppUser(
       id: doc.id,
       name: data['name'] as String? ?? '',
       email: data['email'] as String? ?? '',
       phone: data['phone'] as String?,
-      isAdmin: data['isAdmin'] as bool? ?? false,
+      dob: data['dob'] as String?,
+      role: role,
     );
   }
 }
