@@ -4,20 +4,23 @@ class AppUser {
   final String id;
   final String name;
   final String email;
+  final String? phone;
   final bool isAdmin;
 
   const AppUser({
     required this.id,
     required this.name,
     required this.email,
+    this.phone,
     this.isAdmin = false,
   });
 
-  AppUser copyWith({String? name, bool? isAdmin}) {
+  AppUser copyWith({String? name, String? phone, bool? isAdmin}) {
     return AppUser(
       id: id,
       name: name ?? this.name,
       email: email,
+      phone: phone ?? this.phone,
       isAdmin: isAdmin ?? this.isAdmin,
     );
   }
@@ -26,6 +29,7 @@ class AppUser {
         'id': id,
         'name': name,
         'email': email,
+        'phone': phone,
         'isAdmin': isAdmin,
       };
 
@@ -35,6 +39,7 @@ class AppUser {
       id: doc.id,
       name: data['name'] as String? ?? '',
       email: data['email'] as String? ?? '',
+      phone: data['phone'] as String?,
       isAdmin: data['isAdmin'] as bool? ?? false,
     );
   }

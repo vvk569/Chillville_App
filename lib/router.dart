@@ -11,6 +11,7 @@ import 'screens/cart_screen.dart';
 import 'screens/checkout_screen.dart';
 import 'screens/confirmation_screen.dart';
 import 'screens/admin_screen.dart';
+import 'screens/profile_screen.dart';
 import 'widgets/app_bottom_nav_bar.dart';
 
 /// Every route lands instantly, no animation — used app-wide.
@@ -90,6 +91,12 @@ final GoRouter appRouter = GoRouter(
     ),
 
     // ── Full-screen routes (no nav bar) ──────────────────────────────────
+    GoRoute(
+      path: '/profile',
+      parentNavigatorKey: _rootNavigatorKey,
+      pageBuilder: (context, state) =>
+          _instantPage(state.pageKey, const ProfileScreen()),
+    ),
     GoRoute(
       path: '/checkout',
       parentNavigatorKey: _rootNavigatorKey,

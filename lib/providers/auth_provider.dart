@@ -96,6 +96,70 @@ class AuthProvider extends ChangeNotifier {
     await _auth.signOut();
   }
 
+  Future<String?> updateProfile({String? name, String? phone}) async {
+    final firebaseUser = _auth.currentUser;
+    final current = _currentUser;
+    if (firebaseUser == null || current == null) return 'Not signed in.';
+    try {
+      final newName = name?.trim() ?? current.name;
+      final newPhone = phone == null
+          ? current.phone
+          : (phone.trim().isEmpty ? null : phone.trim());
+
+      await _db.collection('users').doc(firebaseUser.uid).update({
+        'name': newName,
+        'phone': newPhone,
+      });
+      if (name != null) await firebaseUser.updateDisplayName(newName);
+
+      _currentUser = AppUser(
+        id: current.id,
+        name: newName,
+        email: current.email,
+        phone: newPhone,
+        isAdmin: current.isAdmin,
+      );
+      notifyListeners();
+      return null;
+    } catch (_) {
+      return 'Could not update profile. Please try again.';
+    }
+  }
+
+  Future<String?> changePassword(
+      String currentPassword, String newPassword) async {
+    final user = _auth.currentUser;
+    if (user == null || user.email == null) return 'Not signed in.';
+    try {
+      final cred = EmailAuthProvider.credential(
+          email: user.email!, password: currentPassword);
+      await user.reauthenticateWithCredential(cred);
+      await user.updatePassword(newPassword);
+      return null;
+    } on FirebaseAuthException catch (e) {
+      return _errorMessage(e);
+    }
+  }
+
+  /// Deletes the signed-in user's login and profile record. Their past
+  /// orders are kept in the store's records.
+  Future<String?> deleteAccount(String currentPassword) async {
+    final user = _auth.currentUser;
+    if (user == null || user.email == null) return 'Not signed in.';
+    try {
+      final cred = EmailAuthProvider.credential(
+          email: user.email!, password: currentPassword);
+      await user.reauthenticateWithCredential(cred);
+      await _db.collection('users').doc(user.uid).delete();
+      await user.delete();
+      return null;
+    } on FirebaseAuthException catch (e) {
+      return _errorMessage(e);
+    } catch (_) {
+      return 'Could not delete account. Please try again.';
+    }
+  }
+
   Future<String?> setAdminAccess(String email, {required bool grant}) async {
     if (!isPrimaryAdmin) return 'Only the primary admin can manage access.';
     final e = email.trim().toLowerCase();
@@ -133,6 +197,8 @@ class AuthProvider extends ChangeNotifier {
         return 'Password must be at least 6 characters.';
       case 'invalid-email':
         return 'Enter a valid email address.';
+      case 'requires-recent-login':
+        return 'Please sign out and back in, then try again.';
       default:
         return e.message ?? 'An error occurred. Please try again.';
     }
