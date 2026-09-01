@@ -69,12 +69,34 @@ class _AdminItemFormScreenState extends State<AdminItemFormScreen> {
     if (picked == null) return;
     setState(() => _uploading = true);
     try {
-      final ref = FirebaseStorage.instance.ref('item_images/$_itemId.jpg');
+      final ref = FirebaseStorage.instance
+          .ref('item_images/${_itemId}_${DateTime.now().millisecondsSinceEpoch}.jpg');
       await ref.putFile(File(picked.path));
-      final url = await ref.getDownloadURL();
+      final url = await _getDownloadUrlWithRetry(ref);
       setState(() => _pickedImagePath = url);
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Photo upload failed: $e')),
+        );
+      }
     } finally {
       setState(() => _uploading = false);
+    }
+  }
+
+  // A freshly-uploaded object's metadata can briefly be unqueryable right
+  // after putFile() completes, so getDownloadURL() may throw
+  // storage/object-not-found for an instant even though the upload
+  // succeeded. Retry a few times before giving up.
+  Future<String> _getDownloadUrlWithRetry(Reference ref) async {
+    for (var attempt = 0; ; attempt++) {
+      try {
+        return await ref.getDownloadURL();
+      } on FirebaseException catch (e) {
+        if (e.code != 'object-not-found' || attempt >= 3) rethrow;
+        await Future.delayed(Duration(milliseconds: 400 * (attempt + 1)));
+      }
     }
   }
 
