@@ -8,6 +8,7 @@ import '../theme/app_colors.dart';
 import '../utils/page_transitions.dart';
 import '../widgets/chillville_logo.dart';
 import 'admin_category_screen.dart';
+import 'admin_dashboard_screen.dart';
 import 'admin_orders_screen.dart';
 import 'admin_users_screen.dart';
 
@@ -50,6 +51,19 @@ class AdminScreen extends StatelessWidget {
               context,
               instantRoute((_) => const AdminOrdersScreen()),
             ),
+          ),
+          Consumer<AuthProvider>(
+            builder: (context, auth, _) =>
+                (auth.currentUser?.role ?? UserRole.user).isSuperUser
+                    ? IconButton(
+                        icon: const Icon(Icons.analytics_outlined),
+                        tooltip: 'Dashboard',
+                        onPressed: () => Navigator.push(
+                          context,
+                          instantRoute((_) => const AdminDashboardScreen()),
+                        ),
+                      )
+                    : const SizedBox.shrink(),
           ),
           Consumer<AuthProvider>(
             builder: (context, auth, _) => auth.canAssignRoles

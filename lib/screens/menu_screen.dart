@@ -4,6 +4,8 @@ import '../models/category.dart';
 import '../widgets/category_card.dart';
 import '../widgets/chillville_logo.dart';
 import '../theme/app_colors.dart';
+import '../utils/page_transitions.dart';
+import 'search_screen.dart';
 
 class MenuScreen extends StatelessWidget {
   const MenuScreen({super.key});
@@ -14,6 +16,16 @@ class MenuScreen extends StatelessWidget {
       appBar: AppBar(
         title: const ChillvilleLogo(variant: LogoVariant.compact),
         centerTitle: false,
+        actions: [
+          IconButton(
+            icon: const Icon(Icons.search),
+            tooltip: 'Search menu',
+            onPressed: () => Navigator.push(
+              context,
+              instantRoute((_) => const SearchScreen()),
+            ),
+          ),
+        ],
         bottom: const PreferredSize(
           preferredSize: Size.fromHeight(28),
           child: Padding(

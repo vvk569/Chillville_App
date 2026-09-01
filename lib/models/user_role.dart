@@ -26,6 +26,9 @@ extension UserRoleX on UserRole {
   /// Only Admin and Super User can manage the menu (categories/items).
   bool get canManageMenu =>
       this == UserRole.admin || this == UserRole.superUser;
+
+  /// Only Super User can view the analytics dashboard.
+  bool get isSuperUser => this == UserRole.superUser;
 }
 
 UserRole userRoleFromKey(String? key) => UserRole.values.firstWhere(
